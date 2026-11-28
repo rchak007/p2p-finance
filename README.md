@@ -27,7 +27,7 @@ after a document check and a liveness scan. P2P Finance builds on that:
 
 | Role | What they hold | What they reveal |
 |---|---|---|
-| **Borrower** | A Concordium ID and a tier credential in their wallet | A zero-knowledge proof of their tier, nothing else |
+| **Borrower** | A Concordium ID and a tier credential in their wallet | Zero-knowledge proofs of their tier and that they are over 18, nothing else |
 | **Credit agency** | The borrower's score | Only a tier band (never the score), as a Web3 ID credential |
 | **Lenders** | CCD in the pool | Nothing. No identity is needed to lend |
 | **Lending pool** | The funds and the loan book | Loans are public but pseudonymous |
@@ -59,8 +59,15 @@ paid per query through **x402**.
 
 1. **Score.** The agency scores the borrower off-chain and issues a Web3 ID credential
    carrying a tier band (1, 2 or 3) to the borrower's wallet.
-2. **Prove.** The borrower presents a zero-knowledge proof of their tier to the
-   protocol's verifier. The score, name and documents never leave the wallet.
+2. **Prove.** The verifier sends a one-time challenge. The borrower's wallet answers
+   with a single zero-knowledge presentation covering two credentials:
+   - from the **tier credential**: issued by the trusted agency, not revoked, tier ≥ N
+   - from the **Concordium ID**: control of the borrowing account, and **age ≥ 18**,
+     a range proof over the date of birth that never reveals the date
+
+   Because both proofs come from one wallet in one presentation, a borrower can't pair
+   their account with someone else's tier. The score, name, date of birth and
+   documents never leave the wallet.
 3. **Attest.** The verifier checks the proof and the credential's revocation status
    using Concordium's `web3id-verifier`. It then signs a short-lived attestation:
    *this account, this tier, valid for a few minutes, single use*.
@@ -147,7 +154,7 @@ attestations, replays, expiry, tier limits and liquidity limits.
 | Lending pool contract | Rust, `concordium-std` 11, compiled to `wasm32v1-none` with `cargo-concordium` 5. Schema embedded in the module |
 | Contract tests | `concordium-smart-contract-testing` 5 (runs the real wasm module), `ed25519-dalek` for signing attestations |
 | Tier credentials | Web3 ID credentials in a CIS-4 credential registry contract, issued and revoked by the credit agency |
-| Proof verification | Concordium `web3id-verifier`, wrapped by a Node.js / TypeScript service that signs attestations with ed25519 |
+| Proof verification | Concordium `web3id-verifier`, wrapped by a Node.js / TypeScript service. It checks the tier statement and the age ≥ 18 range proof in one presentation, then signs attestations with ed25519 |
 | Credit agency | CIS-8004 agent on Concordium's Agent Registry, with an Agent Card, a *Verified by Concordium* badge, x402 per-query payments, and discovery over Concordium's hosted MCP server |
 | Chain access | `@concordium/web-sdk` over Concordium's public gRPC endpoint (deploy, init, update, invoke) |
 | Transaction signing | `ccd-agent-kit` signer for agent-registry transactions. Registry tools return unsigned payloads by design |

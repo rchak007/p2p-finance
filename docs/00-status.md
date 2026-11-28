@@ -125,3 +125,14 @@ Judges will raise both. Name them before they do.
   mocked.
 
 Full treatment in `docs/01-project.md`, "The hard problems".
+
+---
+
+## Design decisions log
+
+- **28 Nov 2026: borrowers must prove age ≥ 18.** Added to the Prove step. It is a
+  Concordium ID range proof over `dob`, in the same verifiable presentation as the tier
+  statement. The verifier checks it, and the contract is unchanged. Reason: loans to
+  minors are unenforceable in most jurisdictions, and the proof reveals nothing beyond
+  "adult". A possible follow-up is a country-of-residence set-membership proof for
+  licensing (not adopted yet).
