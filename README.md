@@ -138,6 +138,55 @@ The tests run the compiled wasm module on Concordium's contract-testing chain, w
 real ed25519 attestations. They cover the full loan cycle, forged and tampered
 attestations, replays, expiry, tier limits and liquidity limits.
 
+## Technical implementation
+
+### Stack
+
+| Layer | Technology |
+|---|---|
+| Lending pool contract | Rust, `concordium-std` 11, compiled to `wasm32v1-none` with `cargo-concordium` 5. Schema embedded in the module |
+| Contract tests | `concordium-smart-contract-testing` 5 (runs the real wasm module), `ed25519-dalek` for signing attestations |
+| Tier credentials | Web3 ID credentials in a CIS-4 credential registry contract, issued and revoked by the credit agency |
+| Proof verification | Concordium `web3id-verifier`, wrapped by a Node.js / TypeScript service that signs attestations with ed25519 |
+| Credit agency | CIS-8004 agent on Concordium's Agent Registry, with an Agent Card, a *Verified by Concordium* badge, x402 per-query payments, and discovery over Concordium's hosted MCP server |
+| Chain access | `@concordium/web-sdk` over Concordium's public gRPC endpoint (deploy, init, update, invoke) |
+| Transaction signing | `ccd-agent-kit` signer for agent-registry transactions. Registry tools return unsigned payloads by design |
+| Borrower wallet | Concordium mobile wallet over WalletConnect, which holds the identity, the tier credential, and produces the proofs |
+
+### Lending pool contract
+
+| Entrypoint | Caller | Purpose |
+|---|---|---|
+| `deposit` | lender | Payable. Adds to the lender's deposit |
+| `withdraw(Amount)` | lender | Up to the lender's deposit and the pool's free liquidity |
+| `borrow(BorrowParams)` | borrower | `{attestation, signature, amount}`. Releases funds |
+| `repay` | borrower | Payable. Full or partial, never more than outstanding |
+| `setVerifierKey`, `setTierLimits` | admin | Rotate the verifier key, adjust per-tier limits |
+| `view`, `loanOf`, `depositOf` | anyone | Pool totals, liquidity, a loan, a deposit |
+| `borrowMessage(Attestation)` | anyone | The exact bytes the verifier must sign |
+
+`borrow` runs its checks in this order, and any failure rejects the whole transaction:
+
+1. The ed25519 signature is valid under the pool's verifier key.
+2. The attestation hasn't expired.
+3. The sender is the account named in the attestation.
+4. The nonce has never been used.
+5. The tier is eligible, and the amount is within that tier's limit.
+6. The borrower has no loan already open.
+7. The pool holds enough liquidity.
+
+The signed message is `"P2PFinance/borrow/v1" ‖ pool contract address ‖ Attestation{borrower, tier, expiry, nonce}`.
+The domain prefix and the contract address stop a signature from being reused for
+another purpose or at another pool. Every state change logs an event (`Deposited`,
+`Withdrawn`, `Borrowed`, `Repaid`), so the loan book can be indexed straight from
+the chain.
+
+### Settlement asset
+
+The pool settles in CCD. On Concordium, stablecoins are protocol-level tokens, and
+contracts can't hold them yet. The contract's accounting is asset-agnostic, so moving
+to a stablecoin once that support lands changes only the transfer calls.
+
 ## Built on
 
 - [Concordium ID](https://docs.concordium.com/en/mainnet/learn/identity/index.html) and
