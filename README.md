@@ -45,7 +45,7 @@ A companion Claude Doc holds the same material with an architecture diagram:
   installed** 22 Nov (`cargo install --locked cargo-concordium`, 13 min on the Pi,
   log in `logs/cargo-concordium-install.log`).
 - Relaunch alias: `claude-concordium` in `~/.bashrc` (tmux session `concordium`).
-- **Git repo initialised** 26 Nov (branch `main`). No GitHub remote yet.
+- **Git repo** (branch `main`) pushed 28 Nov to **https://github.com/rchak007/p2p-finance** (public). Push as ai-agents111 (collaborator) via SSH host `github-agents`: remote `github-agents:rchak007/p2p-finance.git`.
 - **Lending contract `contracts/p2p-lending` built and tested** 26 Nov: 44.8 KB
   module, 13/13 integration tests passing against the compiled wasm. It borrows
   against a verifier-signed tier attestation (see `docs/06-open-questions.md` Q1).
