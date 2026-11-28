@@ -1,3 +1,5 @@
+![P2P Finance: identity-backed lending on Concordium](docs/images/banner.jpg)
+
 # Concordium — Trusted Agents hackathon
 
 Working folder for a peer-to-peer lending protocol built on Concordium's identity
