@@ -1,0 +1,22 @@
+[package]
+name = "p2p-lending"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+description = "P2P Finance: identity-backed lending pool. Releases funds against a verifier-signed tier attestation, not a deposit."
+
+[dependencies]
+concordium-std = "11.0"
+
+[dev-dependencies]
+concordium-smart-contract-testing = "5.0"
+concordium-std-derive = "6.1"
+ed25519-dalek = { version = "2.0", features = ["rand_core"] }
+rand = "0.8.5"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+codegen-units = 1

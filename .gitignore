@@ -1,0 +1,6 @@
+target/
+concordium-out/
+logs/
+.env
+*.key
+node_modules/

@@ -1,0 +1,125 @@
+# Concordium — Trusted Agents hackathon
+
+Working folder for a peer-to-peer lending protocol built on Concordium's identity
+layer, entered into the Concordium **Trusted Agents** hackathon run by Encode Club.
+
+**Submissions close 9 December 2026, 23:59 UTC.** Judging 10–11 December.
+
+---
+
+## Handoff: state of play as of 22 November 2026
+
+### What exists
+
+Design and research only. **No code has been written yet.** This folder contains:
+
+| File | What's in it |
+|---|---|
+| `CLAUDE.md` | Auto-loaded context: the idea, hard facts, the traps, the design rule |
+| `docs/01-project.md` | The idea, the seven components, who-knows-what, the hard problems |
+| `docs/02-identity.md` | How Concordium ID works, what's in an identity object, Web3 ID |
+| `docs/03-agent-registry.md` | CIS-8004, CIS-8, the badge, the MCP server, repos |
+| `docs/04-hackathon.md` | Rules, dates, submission requirements, judging, scope to 9 Dec |
+| `docs/05-build-env.md` | What builds on this Pi and what doesn't, with commands |
+| `docs/06-open-questions.md` | Six unresolved questions, one of which may change the architecture |
+
+A companion Claude Doc holds the same material with an architecture diagram:
+<https://claude.ai/artifact/VNDCmxYvg3CthQf16557v1>
+
+### What does not exist yet
+
+- No git repository here — the hackathon requires a **public repo** at submission
+- No Concordium testnet account, no identity, no testnet CCD
+- No contracts, no agent registration, no credit agency service, no frontend
+
+### Done
+
+- **Checkpoint 1 filed 22 Nov 2026.** Project **P2P Finance** created on the Encode
+  platform (`encodeclub.com/my-programmes/concordium-trusted-agents-hackathon`),
+  attached to the challenge *"Make your Agents Accountable with Concordium"*. Solo
+  team for now; join code is on the project page (expires 29 Nov, regenerable).
+  The checkpoint had no submission requirements — creating the project was the
+  whole of it. Next checkpoint is the final submission, 9 Dec 23:59 UTC.
+- **Rust was already installed** (1.90, from earlier Solana/Anchor work).
+  `wasm32-unknown-unknown` target added 22 Nov. **`cargo-concordium` 5.0.0
+  installed** 22 Nov (`cargo install --locked cargo-concordium`, 13 min on the Pi,
+  log in `logs/cargo-concordium-install.log`).
+- Relaunch alias: `claude-concordium` in `~/.bashrc` (tmux session `concordium`).
+- **Git repo initialised** 26 Nov (branch `main`). No GitHub remote yet.
+- **Lending contract `contracts/p2p-lending` built and tested** 26 Nov: 44.8 KB
+  module, 13/13 integration tests passing against the compiled wasm. It borrows
+  against a verifier-signed tier attestation (see `docs/06-open-questions.md` Q1).
+  The pool lends CCD because contracts can't hold PLT stablecoins yet (Q1b). Build
+  and test commands: `contracts/p2p-lending/README.md`. Note that `concordium-std`
+  11 targets **`wasm32v1-none`**, not `wasm32-unknown-unknown`.
+
+---
+
+## Do these first, in this order
+
+1. ~~**Check whether Checkpoint 1 was filed.**~~ Done 22 Nov — see above.
+
+2. **Resolve open question 1** (`docs/06-open-questions.md`): *can a Concordium
+   smart contract verify a Web3 ID presentation on-chain, or must an off-chain
+   verifier do it?* If it must be off-chain, the lending contract cannot check the
+   tier proof itself — it needs a trusted off-chain verifier to authorise the draw,
+   which adds a party to the trust model and weakens the "no single party knows
+   everything" claim. **This could change the architecture, so settle it before
+   writing contract code.** Ask at office hours, Tuesdays/Fridays 15:00 UTC.
+   **Researched 22 Nov: off-chain.** Contracts have no host function for
+   zero-knowledge proofs. Use `web3id-verifier` plus a signed attestation the
+   contract checks with ed25519. Full answer in `docs/06-open-questions.md`.
+   Office hours only need to confirm it.
+
+3. **Set up the toolchain** (`docs/05-build-env.md`). The `cargo-concordium` build
+   is a cold Rust compile on 4 ARM cores — budget 30–45 minutes, once. Start it in
+   the background and do other work.
+
+4. **Get a testnet identity and account** using the Concordium mobile wallet, then
+   fund it from the testnet faucet.
+
+5. **Then build, in the order given by the scope checklist** in
+   `docs/04-hackathon.md`. That checklist is deliberately short. Seventeen days is
+   not enough for a full lending protocol plus a credit bureau plus agent plumbing.
+
+---
+
+## The shape of the demo that has to work
+
+```
+borrower wallet ──(ZK proof: real human + tier B)──► lending contract ──► USDC out
+       ▲                                                   │
+       │ tier credential                                   │ check_badge, verify issuer
+       │                                                   ▼
+credit agency (registered CIS-8004 agent, paid per query via x402)
+```
+
+Seven steps, end to end — full checklist in `docs/04-hackathon.md`:
+
+1. Borrower has a Concordium testnet account; `check_badge` confirms a verified human
+2. Credit agency registered as a CIS-8004 agent with an Agent Card and working badge
+3. Agency answers a credit query paid through x402
+4. Agency issues a tier credential to the borrower's wallet
+5. Borrower presents a zero-knowledge proof of tier — never the score
+6. Lending contract verifies badge plus tier proof, then releases USDC
+7. **Default path: agency revokes, borrower's tier drops to zero across every lender**
+
+Step 7 is the one that makes the demo an argument rather than a slideshow. If
+there is no answer to *"what happens when they don't repay"*, the premise is theatre.
+
+---
+
+## Two things to be honest about in the submission
+
+Judges will raise both. Name them before they do.
+
+- **Identity is not recourse.** Knowing the borrower is real does not get the money
+  back — disclosure needs two court orders in two jurisdictions, and nobody does
+  that over a defaulted $500 loan. Enforcement here is credential-based and
+  reputational: the agency revokes. Say so.
+- **The credit bureau is mocked.** Real credit data means decades of history plus
+  regulated access (in the US, the Fair Credit Reporting Act governs who may even
+  furnish or pull a file). Mock it for the hackathon and state plainly that it is
+  mocked.
+
+Full treatment in `docs/01-project.md`, "The hard problems".
