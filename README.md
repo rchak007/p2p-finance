@@ -1,126 +1,147 @@
 ![P2P Finance: identity-backed lending on Concordium](docs/images/banner.jpg)
 
-# Concordium — Trusted Agents hackathon
+# P2P Finance
 
-Working folder for a peer-to-peer lending protocol built on Concordium's identity
-layer, entered into the Concordium **Trusted Agents** hackathon run by Encode Club.
-
-**Submissions close 9 December 2026, 23:59 UTC.** Judging 10–11 December.
+**Undercollateralised peer-to-peer lending on Concordium.** Every borrower is a
+verified human. Lenders stay anonymous. The collateral is identity plus a credit
+tier proven in zero knowledge, not deposited assets.
 
 ---
 
-## Handoff: state of play as of 22 November 2026
+## The problem
 
-### What exists
+On-chain lending today demands 150% or more in collateral. Lenders aren't being
+unreasonable: a borrower is just an address that can vanish and come back as a fresh
+one. So DeFi lending only serves people who already have more money than they want to
+borrow, which is exactly the people who don't need a loan.
 
-Design and research only. **No code has been written yet.** This folder contains:
+Every attempt at undercollateralised DeFi lending has had to bolt identity on from
+outside: a centralised whitelist, an off-chain legal agreement, or an underwriter
+holding the keys.
 
-| File | What's in it |
+## The approach
+
+Concordium is the only chain where **identity is a property of the account itself**.
+Every account is backed by an identity object issued by a regulated identity provider,
+after a document check and a liveness scan. P2P Finance builds on that:
+
+| Role | What they hold | What they reveal |
+|---|---|---|
+| **Borrower** | A Concordium ID and a tier credential in their wallet | A zero-knowledge proof of their tier, nothing else |
+| **Credit agency** | The borrower's score | Only a tier band (never the score), as a Web3 ID credential |
+| **Lenders** | CCD in the pool | Nothing. No identity is needed to lend |
+| **Lending pool** | The funds and the loan book | Loans are public but pseudonymous |
+
+The credit agency is a **registered CIS-8004 agent** on Concordium's Agent Registry.
+Its *Verified by Concordium* badge proves a real, accountable company operates it,
+and lenders can check that on-chain without trusting anyone's word. Credit checks are
+paid per query through **x402**.
+
+## How a loan works
+
+```
+                       ┌─────────────────────────────┐
+                       │ Credit agency (CIS-8004)    │
+                       │ scores off-chain, issues a  │
+                       │ tier credential, then stops │
+                       └──────────────┬──────────────┘
+                                      │ tier credential (Web3 ID)
+                                      ▼
+┌──────────────────┐  ZK proof   ┌──────────────┐  signed attestation  ┌──────────────────┐
+│ Borrower wallet  │ ──of tier─► │ Verifier     │ ───{account, tier}──►│ Lending pool     │──► funds
+│ (Concordium ID)  │             │ (off-chain)  │                      │ (smart contract) │    to borrower
+└──────────────────┘             └──────────────┘                      └────────▲─────────┘
+                                                                                │ deposits
+                                                                          ┌─────┴─────┐
+                                                                          │  Lenders  │
+                                                                          └───────────┘
+```
+
+1. **Score.** The agency scores the borrower off-chain and issues a Web3 ID credential
+   carrying a tier band (1, 2 or 3) to the borrower's wallet.
+2. **Prove.** The borrower presents a zero-knowledge proof of their tier to the
+   protocol's verifier. The score, name and documents never leave the wallet.
+3. **Attest.** The verifier checks the proof and the credential's revocation status
+   using Concordium's `web3id-verifier`. It then signs a short-lived attestation:
+   *this account, this tier, valid for a few minutes, single use*.
+4. **Borrow.** The lending pool checks the ed25519 signature on-chain and releases up
+   to the tier's limit.
+5. **Repay.** The borrower repays in full or in instalments, and the loan closes.
+
+Concordium contracts can verify signatures but not zero-knowledge proofs, so the proof
+is checked off-chain and the contract trusts only the verifier's key. The attestation
+is bound to one pool, one account, one expiry and one nonce, so it can't be replayed,
+forged, or used by anyone else.
+
+## Privacy: no single party knows everything
+
+| Party | Identity | Credit score | Loan activity |
+|---|---|---|---|
+| Identity provider | Yes | No | No |
+| Credit agency | Yes | Yes | **No** |
+| Lenders | No | Tier band only | Yes |
+| Public chain | No | No | Pseudonymous |
+
+Compromise any one row and the full picture still doesn't assemble. Two rules keep
+it that way:
+
+- **The credit agency stays out of the loan flow.** It scores, issues a credential and
+  stops: no callbacks, no repayment feed. Otherwise one company would hold identity,
+  score *and* borrowing history, which is just a traditional credit bureau with
+  extra steps.
+- **The attestation carries the tier, never the credential ID.** Everything in a
+  contract call is public. The credential ID would let the agency, which knows whose
+  credential it is, rebuild anyone's borrowing history from the chain.
+
+## When a borrower doesn't repay
+
+Identity isn't recourse. Unmasking a Concordium account takes court orders in two
+jurisdictions, and nobody does that over a small loan. Enforcement here is
+**credential-based and reputational**.
+
+Only a default ever reaches the credit agency. The verifier reports the single
+overdue credential, and the agency revokes it. From then on the borrower's tier is
+zero **at every pool that uses that agency**, and opening a fresh account doesn't
+help, because the agency is the one party that links accounts to the person. Repaid
+loans never leave the protocol.
+
+## Why Concordium
+
+Remove the identity layer and this product doesn't exist. There's no version of it
+that runs on a chain alone. Lenders also get two independent assurances instead of one:
+
+- *A verified human is behind this account*: from a regulated identity provider. The
+  agency isn't involved and can't forge it.
+- *That human is creditworthy to tier N*: from the agency.
+
+So a dishonest agency can't invent borrowers and drain the pool. Fabricating a
+borrower would take two unrelated organisations colluding, one of them regulated.
+
+## Repository
+
+| Path | What it is |
 |---|---|
-| `CLAUDE.md` | Auto-loaded context: the idea, hard facts, the traps, the design rule |
-| `docs/01-project.md` | The idea, the seven components, who-knows-what, the hard problems |
-| `docs/02-identity.md` | How Concordium ID works, what's in an identity object, Web3 ID |
-| `docs/03-agent-registry.md` | CIS-8004, CIS-8, the badge, the MCP server, repos |
-| `docs/04-hackathon.md` | Rules, dates, submission requirements, judging, scope to 9 Dec |
-| `docs/05-build-env.md` | What builds on this Pi and what doesn't, with commands |
-| `docs/06-open-questions.md` | Six unresolved questions, one of which may change the architecture |
+| [`contracts/p2p-lending`](contracts/p2p-lending) | Lending pool smart contract (Rust, `concordium-std` 11), with integration tests |
+| [`docs/`](docs) | Design documents: identity layer, Agent Registry, trust model, open questions |
 
-A companion Claude Doc holds the same material with an architecture diagram:
-<https://claude.ai/artifact/VNDCmxYvg3CthQf16557v1>
+### Build and test the contract
 
-### What does not exist yet
-
-- No Concordium testnet account, no identity, no testnet CCD
-- No contracts, no agent registration, no credit agency service, no frontend
-
-### Done
-
-- **Checkpoint 1 filed 22 Nov 2026.** Project **P2P Finance** created on the Encode
-  platform (`encodeclub.com/my-programmes/concordium-trusted-agents-hackathon`),
-  attached to the challenge *"Make your Agents Accountable with Concordium"*. Solo
-  team for now; join code is on the project page (expires 29 Nov, regenerable).
-  The checkpoint had no submission requirements — creating the project was the
-  whole of it. Next checkpoint is the final submission, 9 Dec 23:59 UTC.
-- **Rust was already installed** (1.90, from earlier Solana/Anchor work).
-  `wasm32-unknown-unknown` target added 22 Nov. **`cargo-concordium` 5.0.0
-  installed** 22 Nov (`cargo install --locked cargo-concordium`, 13 min on the Pi,
-  log in `logs/cargo-concordium-install.log`).
-- Relaunch alias: `claude-concordium` in `~/.bashrc` (tmux session `concordium`).
-- **Git repo** (branch `main`) pushed 28 Nov to **https://github.com/rchak007/p2p-finance** (public). Push as ai-agents111 (collaborator) via SSH host `github-agents`: remote `github-agents:rchak007/p2p-finance.git`.
-- **Lending contract `contracts/p2p-lending` built and tested** 26 Nov: 44.8 KB
-  module, 13/13 integration tests passing against the compiled wasm. It borrows
-  against a verifier-signed tier attestation (see `docs/06-open-questions.md` Q1).
-  The pool lends CCD because contracts can't hold PLT stablecoins yet (Q1b). Build
-  and test commands: `contracts/p2p-lending/README.md`. Note that `concordium-std`
-  11 targets **`wasm32v1-none`**, not `wasm32-unknown-unknown`.
-
----
-
-## Do these first, in this order
-
-1. ~~**Check whether Checkpoint 1 was filed.**~~ Done 22 Nov — see above.
-
-2. **Resolve open question 1** (`docs/06-open-questions.md`): *can a Concordium
-   smart contract verify a Web3 ID presentation on-chain, or must an off-chain
-   verifier do it?* If it must be off-chain, the lending contract cannot check the
-   tier proof itself — it needs a trusted off-chain verifier to authorise the draw,
-   which adds a party to the trust model and weakens the "no single party knows
-   everything" claim. **This could change the architecture, so settle it before
-   writing contract code.** Ask at office hours, Tuesdays/Fridays 15:00 UTC.
-   **Researched 22 Nov: off-chain.** Contracts have no host function for
-   zero-knowledge proofs. Use `web3id-verifier` plus a signed attestation the
-   contract checks with ed25519. Full answer in `docs/06-open-questions.md`.
-   Office hours only need to confirm it.
-
-3. **Set up the toolchain** (`docs/05-build-env.md`). The `cargo-concordium` build
-   is a cold Rust compile on 4 ARM cores — budget 30–45 minutes, once. Start it in
-   the background and do other work.
-
-4. **Get a testnet identity and account** using the Concordium mobile wallet, then
-   fund it from the testnet faucet.
-
-5. **Then build, in the order given by the scope checklist** in
-   `docs/04-hackathon.md`. That checklist is deliberately short. Seventeen days is
-   not enough for a full lending protocol plus a credit bureau plus agent plumbing.
-
----
-
-## The shape of the demo that has to work
-
-```
-borrower wallet ──(ZK proof: real human + tier B)──► lending contract ──► USDC out
-       ▲                                                   │
-       │ tier credential                                   │ check_badge, verify issuer
-       │                                                   ▼
-credit agency (registered CIS-8004 agent, paid per query via x402)
+```bash
+rustup target add wasm32v1-none
+cargo install --locked cargo-concordium
+cd contracts/p2p-lending
+cargo concordium build --out concordium-out/module.wasm.v1
+cargo test --release
 ```
 
-Seven steps, end to end — full checklist in `docs/04-hackathon.md`:
+The tests run the compiled wasm module on Concordium's contract-testing chain, with
+real ed25519 attestations. They cover the full loan cycle, forged and tampered
+attestations, replays, expiry, tier limits and liquidity limits.
 
-1. Borrower has a Concordium testnet account; `check_badge` confirms a verified human
-2. Credit agency registered as a CIS-8004 agent with an Agent Card and working badge
-3. Agency answers a credit query paid through x402
-4. Agency issues a tier credential to the borrower's wallet
-5. Borrower presents a zero-knowledge proof of tier — never the score
-6. Lending contract verifies badge plus tier proof, then releases USDC
-7. **Default path: agency revokes, borrower's tier drops to zero across every lender**
+## Built on
 
-Step 7 is the one that makes the demo an argument rather than a slideshow. If
-there is no answer to *"what happens when they don't repay"*, the premise is theatre.
-
----
-
-## Two things to be honest about in the submission
-
-Judges will raise both. Name them before they do.
-
-- **Identity is not recourse.** Knowing the borrower is real does not get the money
-  back — disclosure needs two court orders in two jurisdictions, and nobody does
-  that over a defaulted $500 loan. Enforcement here is credential-based and
-  reputational: the agency revokes. Say so.
-- **The credit bureau is mocked.** Real credit data means decades of history plus
-  regulated access (in the US, the Fair Credit Reporting Act governs who may even
-  furnish or pull a file). Mock it for the hackathon and state plainly that it is
-  mocked.
-
-Full treatment in `docs/01-project.md`, "The hard problems".
+- [Concordium ID](https://docs.concordium.com/en/mainnet/learn/identity/index.html) and
+  [Web3 ID](https://developers.concordium.com/en/mainnet/net/web3-id/index.html)
+- CIS-8004 Agent Registry and the *Verified by Concordium* badge
+- [`concordium-web3id`](https://github.com/Concordium/concordium-web3id) verifier
+- [`concordium-rust-smart-contracts`](https://github.com/Concordium/concordium-rust-smart-contracts)

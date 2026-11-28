@@ -1,6 +1,6 @@
 # Concordium Trusted Agents hackathon — project context
 
-Auto-loaded context for this repo. Read `README.md` next, then the `docs/` file
+Auto-loaded context for this repo. Read `docs/00-status.md` next (working status; `README.md` is the public product page), then the `docs/` file
 relevant to what you are doing. Keep this file short; detail belongs in `docs/`.
 
 ## What is being built
@@ -79,7 +79,7 @@ Details and install commands: `docs/05-build-env.md`.
 - **Propose, don't scaffold.** Offer options; the user picks paths and approves installs.
 - **Summarise a command in one line, then fire the tool call immediately** so the
   allow/deny buttons appear. One job per command.
-- **Keep the READMEs running** — record method, gotchas and rebuild commands as you go.
+- **Keep `docs/00-status.md` running** (the README is product-facing, no build diary) — record method, gotchas and rebuild commands as you go.
 - Use Tailscale addresses (`100.x`) for ssh/scp, never LAN `192.168.x`.
 - This folder is **unrelated to the GeniusAct project** in `../GeniusAct`. Do not
   mix them.
