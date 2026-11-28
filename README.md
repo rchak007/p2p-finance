@@ -28,7 +28,6 @@ A companion Claude Doc holds the same material with an architecture diagram:
 
 ### What does not exist yet
 
-- No git repository here — the hackathon requires a **public repo** at submission
 - No Concordium testnet account, no identity, no testnet CCD
 - No contracts, no agent registration, no credit agency service, no frontend
 
