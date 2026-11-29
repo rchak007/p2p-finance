@@ -145,3 +145,20 @@ Full treatment in `docs/01-project.md`, "The hard problems".
   verifier keeps a private nonce → credential record and reports only defaulted ones;
   the agency revokes, dings the score, and refers to collections. Resolves Q1c.
   Contract: 18 tests pass. Rebuild: `cargo concordium build --out concordium-out/module.wasm.v1 && cargo test --release`.
+
+- **28 Nov 2026: verifier service built** (`services/verifier`). Node 22 runs the
+  TypeScript directly (type stripping), so there's no build step. Only dependency:
+  `@concordium/web-sdk` 12.1.0.
+  - It uses the SDK's `getPublicData` and `verifyPresentation` instead of the Rust
+    `web3id-verifier` service.
+  - It uses the original Web3 ID presentation format, not `VerifiablePresentationV1`:
+    V1 only covers account and identity claims, not CIS-4 credentials, so it can't
+    prove the tier and age ≥ 18 together.
+  - Testnet identity providers are 0, 1, 3, 4 and 5.
+  - Nonces are kept under 2^53 so they stay safe as JSON numbers.
+  - Byte vectors are shared with `contracts/p2p-lending/tests/vectors.rs`.
+  - The private nonce → credential record is deleted on repay, on expiry, or after a
+    default is reported.
+  - 17 tests. Run `cd services/verifier && npm test && npm run typecheck`.
+  - Open: who calls `markDefault`? Right now it's anyone (a lender, the operator);
+    the verifier holds no CCD account.

@@ -1,0 +1,56 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { GrpcChain } from './chain.ts';
+import { ChallengeStore } from './challenges.ts';
+import { loadConfig } from './config.ts';
+import { RecordStore } from './records.ts';
+import { FileReporter, HttpReporter } from './reporter.ts';
+import { makeServer } from './server.ts';
+import { loadSigner } from './signer.ts';
+import { sweep } from './watcher.ts';
+import type { Verifier } from './attest.ts';
+
+if (existsSync('.env')) process.loadEnvFile('.env');
+const config = loadConfig();
+const signer = loadSigner(config.keyFile);
+const chain = new GrpcChain(config.grpcHost, config.grpcPort, config.network);
+const records = new RecordStore(join(config.dataDir, 'records.json'));
+const reporter = config.agencyReportUrl
+    ? new HttpReporter(config.agencyReportUrl, signer)
+    : new FileReporter(join(config.dataDir, 'reports.jsonl'), signer);
+
+await chain.checkBorrowMessage(config.pool);
+console.log(`pool ${config.pool.index},${config.pool.subindex}: borrowMessage matches`);
+
+const verifier: Verifier = {
+    chain,
+    signer,
+    challenges: new ChallengeStore(config.challengeTtlMs),
+    records,
+    policy: {
+        registry: config.registry,
+        identityProviders: config.identityProviders,
+        tierAttribute: config.tierAttribute,
+        maxTier: config.maxTier,
+        minAge: config.minAge,
+    },
+    pool: config.pool,
+    attestationTtlMs: config.attestationTtlMs,
+    now: Date.now,
+};
+
+let sweeping = false;
+setInterval(async () => {
+    if (sweeping) return;
+    sweeping = true;
+    try {
+        const r = await sweep({ chain, records, reporter, pool: config.pool, now: Date.now });
+        if (r.opened + r.closed + r.expired + r.reported + r.errors > 0) console.log('sweep', r);
+    } finally {
+        sweeping = false;
+    }
+}, config.watchIntervalMs);
+
+makeServer(verifier, config.corsOrigin).listen(config.port, () => {
+    console.log(`verifier listening on :${config.port}, key ${signer.publicKeyHex}`);
+});

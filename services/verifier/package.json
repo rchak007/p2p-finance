@@ -1,0 +1,25 @@
+{
+  "name": "p2p-finance-verifier",
+  "version": "0.1.0",
+  "description": "P2P Finance verifier: checks Web3 ID presentations (tier + age >= 18), signs borrow attestations, reports defaults",
+  "main": "src/main.ts",
+  "scripts": {
+    "start": "node src/main.ts",
+    "keygen": "node scripts/keygen.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@concordium/web-sdk": "^12.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "5.9"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  }
+}
