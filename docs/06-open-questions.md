@@ -100,6 +100,13 @@ the agency, which revokes it. Repaid loans never reach the agency. That is a nar
 disclosed exception ("the agency learns about defaults, never about loans"), and the
 submission should state it in exactly those words. Decide before building the verifier.
 
+**Decided 28 Nov 2026 (user):** consumer-loan style. Three 30-day late periods, each
+with a late fee (5% of principal by default). Still unpaid after month 3 → default:
+`markDefault` logs a public `Defaulted{borrower, nonce, ...}` event; the verifier maps
+nonce → credential from its private record and reports credential + amount owed to the
+agency, which revokes the credential, dings the credit score, and refers the debt to a
+collections agency off-chain. Implemented in the contract (18 tests).
+
 ### 2. Can one person hold several Concordium IDs across different identity providers?
 
 An identity provider's linking key catches re-registration with the same document at

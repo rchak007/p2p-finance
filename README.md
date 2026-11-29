@@ -74,6 +74,9 @@ paid per query through **x402**.
 4. **Borrow.** The lending pool checks the ed25519 signature on-chain and releases up
    to the tier's limit.
 5. **Repay.** The borrower repays in full or in instalments, and the loan closes.
+6. **Late.** A loan unpaid at its due date enters a three-month late period with a
+   late fee each month (see below).
+
 
 Concordium contracts can verify signatures but not zero-knowledge proofs, so the proof
 is checked off-chain and the contract trusts only the verifier's key. The attestation
@@ -85,7 +88,7 @@ forged, or used by anyone else.
 | Party | Identity | Credit score | Loan activity |
 |---|---|---|---|
 | Identity provider | Yes | No | No |
-| Credit agency | Yes | Yes | **No** |
+| Credit agency | Yes | Yes | **Defaults only** |
 | Lenders | No | Tier band only | Yes |
 | Public chain | No | No | Pseudonymous |
 
@@ -95,22 +98,45 @@ it that way:
 - **The credit agency stays out of the loan flow.** It scores, issues a credential and
   stops: no callbacks, no repayment feed. Otherwise one company would hold identity,
   score *and* borrowing history, which is just a traditional credit bureau with
-  extra steps.
+  extra steps. The single exception is a loan that defaults, and every such report
+  matches a public default event on-chain.
 - **The attestation carries the tier, never the credential ID.** Everything in a
   contract call is public. The credential ID would let the agency, which knows whose
   credential it is, rebuild anyone's borrowing history from the chain.
 
 ## When a borrower doesn't repay
 
-Identity isn't recourse. Unmasking a Concordium account takes court orders in two
-jurisdictions, and nobody does that over a small loan. Enforcement here is
-**credential-based and reputational**.
+It works the way a consumer loan does: late fees first, then collections and a
+credit mark.
 
-Only a default ever reaches the credit agency. The verifier reports the single
-overdue credential, and the agency revokes it. From then on the borrower's tier is
-zero **at every pool that uses that agency**, and opening a fresh account doesn't
-help, because the agency is the one party that links accounts to the person. Repaid
-loans never leave the protocol.
+| When | What happens |
+|---|---|
+| Due date | Nothing yet. The loan is simply due |
+| Late month 1 | Late fee of 5% of the principal |
+| Late month 2 | Another 5% |
+| Late month 3 | Another 5%. Last chance to catch up |
+| After month 3, still unpaid | **Default.** Reported to the credit agency |
+
+Catching up means paying everything owed, principal plus fees. Payments clear fees
+first. A borrower who catches up at any point in the three months closes the loan, and
+nothing ever reaches the credit agency.
+
+**Default.** Once the third late month has passed, anyone can call `markDefault` on
+the loan. The pool logs a public `Defaulted` event with the account, the amount owed
+and the attestation nonce. The verifier is the only party that can link that nonce
+to a tier credential, because it checked the borrower's proof. It reports that one
+credential and the amount to the credit agency, which then:
+
+- **revokes the tier credential**, so the borrower's tier is zero at every pool that
+  uses the agency, and a fresh account doesn't help, because the agency is the one
+  party that links accounts to the person
+- **marks the default on the borrower's credit score**
+- **refers the debt to a collections agency**, which recovers it off-chain. Recovered
+  money is repaid into the loan on-chain, and the loan then closes
+
+Because the report only ever follows a public `Defaulted` event, anyone can audit
+that the verifier reported genuine defaults and nothing else. Loans repaid on time,
+or caught up during the late months, never leave the protocol.
 
 ## Why Concordium
 
@@ -143,7 +169,8 @@ cargo test --release
 
 The tests run the compiled wasm module on Concordium's contract-testing chain, with
 real ed25519 attestations. They cover the full loan cycle, forged and tampered
-attestations, replays, expiry, tier limits and liquidity limits.
+attestations, replays, expiry, tier and liquidity limits, monthly late fees, catching
+up, and default.
 
 ## Technical implementation
 
@@ -167,9 +194,11 @@ attestations, replays, expiry, tier limits and liquidity limits.
 | `deposit` | lender | Payable. Adds to the lender's deposit |
 | `withdraw(Amount)` | lender | Up to the lender's deposit and the pool's free liquidity |
 | `borrow(BorrowParams)` | borrower | `{attestation, signature, amount}`. Releases funds |
-| `repay` | borrower | Payable. Full or partial, never more than outstanding |
+| `repay` | borrower | Payable. Full or partial. Late fees first, then principal. Never more than owed |
+| `markDefault(AccountAddress)` | anyone | After three late months. Logs `Defaulted` |
 | `setVerifierKey`, `setTierLimits` | admin | Rotate the verifier key, adjust per-tier limits |
-| `view`, `loanOf`, `depositOf` | anyone | Pool totals, liquidity, a loan, a deposit |
+| `withdrawFees(Amount)` | admin | Move collected late fees out of the reserve |
+| `view`, `loanOf`, `depositOf` | anyone | Pool totals, liquidity, a loan with fees as of now, a deposit |
 | `borrowMessage(Attestation)` | anyone | The exact bytes the verifier must sign |
 
 `borrow` runs its checks in this order, and any failure rejects the whole transaction:
@@ -185,8 +214,16 @@ attestations, replays, expiry, tier limits and liquidity limits.
 The signed message is `"P2PFinance/borrow/v1" ‖ pool contract address ‖ Attestation{borrower, tier, expiry, nonce}`.
 The domain prefix and the contract address stop a signature from being reused for
 another purpose or at another pool. Every state change logs an event (`Deposited`,
-`Withdrawn`, `Borrowed`, `Repaid`), so the loan book can be indexed straight from
-the chain.
+`Withdrawn`, `Borrowed`, `Repaid`, `Defaulted`, `FeesWithdrawn`), so the loan book can
+be indexed straight from the chain.
+
+### Late fees and default
+
+Late periods are 30 days long, and three of them carry a fee of `late_fee_bps` of the
+principal (500, or 5%, by default). Fees accrue lazily: `repay`, `markDefault` and the
+`loanOf` view each charge any late periods that have started, so nobody has to poke
+the contract every month. A defaulted loan stays open and can still be repaid, which is
+how money recovered by collections comes back to the pool.
 
 ### Settlement asset
 

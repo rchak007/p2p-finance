@@ -32,6 +32,7 @@ fn setup() -> Env {
         // tier 1 = 100 CCD, tier 2 = 500 CCD, tier 3 = 1000 CCD
         tier_limits: vec![Amount::from_ccd(100), Amount::from_ccd(500), Amount::from_ccd(1000)],
         loan_duration: Duration::from_days(30),
+        late_fee_bps: 500, // 5% of principal per late month
     };
     let init = chain
         .contract_init(SIGNER, ADMIN, Energy::from(10_000), InitContractPayload {
@@ -226,4 +227,99 @@ fn only_admin_changes_settings() {
     update(&mut env, ADMIN, "setVerifierKey", Amount::zero(), &new_key).expect("admin sets key");
     let pool: PoolView = view(&env, "view", &());
     assert_eq!(pool.verifier_key, new_key);
+}
+
+fn tick_days(env: &mut Env, days: u64) { env.chain.tick_block_time(Duration::from_days(days)).unwrap(); }
+
+fn borrowed(principal: u64) -> Env {
+    let mut env = funded();
+    let p = borrow_params(&env, attestation(BORROWER, 3, 77), principal);
+    update(&mut env, BORROWER, "borrow", Amount::zero(), &p).expect("borrow");
+    env
+}
+
+fn loan(env: &Env) -> Loan { view::<_, Option<Loan>>(env, "loanOf", &BORROWER).expect("loan open") }
+
+#[test]
+fn late_fees_accrue_one_per_month_up_to_three() {
+    let mut env = borrowed(400); // fee = 20 CCD per late month, loan due at day 30
+    tick_days(&mut env, 30);
+    assert_eq!(loan(&env).fees_owed, Amount::zero(), "on the due date itself, no fee");
+    tick_days(&mut env, 1);
+    assert_eq!(loan(&env).fees_owed, Amount::from_ccd(20), "month 1");
+    tick_days(&mut env, 30);
+    assert_eq!(loan(&env).fees_owed, Amount::from_ccd(40), "month 2");
+    tick_days(&mut env, 30);
+    assert_eq!(loan(&env).fees_owed, Amount::from_ccd(60), "month 3");
+    tick_days(&mut env, 200);
+    assert_eq!(loan(&env).fees_owed, Amount::from_ccd(60), "capped at three");
+}
+
+#[test]
+fn repayments_clear_fees_first_and_fees_reach_the_reserve() {
+    let mut env = borrowed(400);
+    tick_days(&mut env, 45); // month 1 late: owes 400 + 20
+    update(&mut env, BORROWER, "repay", Amount::from_ccd(50), &()).expect("partial");
+    let l = loan(&env);
+    assert_eq!((l.fees_owed, l.outstanding), (Amount::zero(), Amount::from_ccd(370)));
+    assert_eq!(
+        reject(update(&mut env, BORROWER, "repay", Amount::from_ccd(371), &())),
+        Error::OverRepayment
+    );
+    update(&mut env, BORROWER, "repay", Amount::from_ccd(370), &()).expect("catch up");
+    assert_eq!(view::<_, Option<Loan>>(&env, "loanOf", &BORROWER), None);
+
+    let pool: PoolView = view(&env, "view", &());
+    assert_eq!(pool.fees_collected, Amount::from_ccd(20));
+    assert_eq!(pool.total_outstanding, Amount::zero());
+
+    let r = update(&mut env, LENDER, "withdrawFees", Amount::zero(), &Amount::from_ccd(20));
+    assert_eq!(reject(r), Error::Unauthorized);
+    let r = update(&mut env, ADMIN, "withdrawFees", Amount::zero(), &Amount::from_ccd(21));
+    assert_eq!(reject(r), Error::InsufficientFees);
+    update(&mut env, ADMIN, "withdrawFees", Amount::zero(), &Amount::from_ccd(20)).expect("fees out");
+    // Lender still gets the full deposit back.
+    update(&mut env, LENDER, "withdraw", Amount::zero(), &Amount::from_ccd(2_000)).expect("withdraw");
+}
+
+#[test]
+fn default_only_after_three_late_months() {
+    let mut env = borrowed(400);
+    tick_days(&mut env, 30 + 89);
+    let r = update(&mut env, LENDER, "markDefault", Amount::zero(), &BORROWER);
+    assert_eq!(reject(r), Error::NotInDefault);
+    tick_days(&mut env, 1); // day 90 after due
+    let ok = update(&mut env, LENDER, "markDefault", Amount::zero(), &BORROWER).expect("anyone can mark");
+    let events: Vec<Event> = ok
+        .events()
+        .flat_map(|(_, evs)| evs.iter().map(|e| e.parse().expect("event")))
+        .collect();
+    assert_eq!(events, vec![Event::Defaulted {
+        borrower: BORROWER,
+        nonce: 77,
+        outstanding: Amount::from_ccd(400),
+        fees_owed: Amount::from_ccd(60),
+    }]);
+    assert!(loan(&env).defaulted);
+    let r = update(&mut env, LENDER, "markDefault", Amount::zero(), &BORROWER);
+    assert_eq!(reject(r), Error::AlreadyDefaulted);
+}
+
+#[test]
+fn catching_up_in_month_three_avoids_default() {
+    let mut env = borrowed(100); // fee 5 CCD per month
+    tick_days(&mut env, 30 + 75);
+    update(&mut env, BORROWER, "repay", Amount::from_ccd(115), &()).expect("paid in full");
+    tick_days(&mut env, 30);
+    let r = update(&mut env, LENDER, "markDefault", Amount::zero(), &BORROWER);
+    assert_eq!(reject(r), Error::NoLoan);
+}
+
+#[test]
+fn defaulted_loan_can_still_be_repaid() {
+    let mut env = borrowed(100);
+    tick_days(&mut env, 30 + 90);
+    update(&mut env, ADMIN, "markDefault", Amount::zero(), &BORROWER).expect("default");
+    update(&mut env, BORROWER, "repay", Amount::from_ccd(115), &()).expect("collections recovered it");
+    assert_eq!(view::<_, Option<Loan>>(&env, "loanOf", &BORROWER), None);
 }

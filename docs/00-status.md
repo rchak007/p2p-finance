@@ -136,3 +136,12 @@ Full treatment in `docs/01-project.md`, "The hard problems".
   minors are unenforceable in most jurisdictions, and the proof reveals nothing beyond
   "adult". A possible follow-up is a country-of-residence set-membership proof for
   licensing (not adopted yet).
+
+- **28 Nov 2026: late fees, then default reporting.** User decided consumer-loan style
+  enforcement. Each 30-day late period (max 3) adds `late_fee_bps` (500 = 5%) of the
+  principal; repayments clear fees first; fees go to an operator reserve
+  (`withdrawFees`). After month 3, anyone calls `markDefault` → public `Defaulted`
+  event carrying the attestation nonce (also now in `Loan` and `Borrowed`). The
+  verifier keeps a private nonce → credential record and reports only defaulted ones;
+  the agency revokes, dings the score, and refers to collections. Resolves Q1c.
+  Contract: 18 tests pass. Rebuild: `cargo concordium build --out concordium-out/module.wasm.v1 && cargo test --release`.

@@ -59,6 +59,10 @@ steps and the entire privacy argument for the project evaporates. If repayment
 signal is needed, the honest route is the borrower choosing to present a
 repayment credential, not the agency watching the chain.
 
+**One disclosed exception (decided 28 Nov 2026):** a loan still unpaid after three
+late months is marked `Defaulted` on-chain, and only then does the verifier report
+that one credential to the agency (revoke, credit mark, collections).
+
 ## Build environment: Raspberry Pi 5, aarch64
 
 This machine is a Pi 5 (4 cores, 16 GB RAM, 1.7 TB free, Node 22, Python 3.13).
