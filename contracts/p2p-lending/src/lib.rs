@@ -1,43 +1,45 @@
 //! # P2P Finance lending pool
 //!
-//! Lenders deposit CCD anonymously. Borrowers draw against a **tier
-//! attestation** signed by the protocol's off-chain verifier, not against
-//! collateral.
+//! Lenders deposit CCD anonymously and receive pool shares. Borrowers draw
+//! against a **tier attestation** signed by the protocol's off-chain verifier,
+//! not against collateral, and pay the loan back in equal installments.
 //!
 //! Why an attestation and not the Web3 ID proof itself: Concordium contracts
 //! have no host function for zero-knowledge proofs (only ed25519, secp256k1
-//! and hashes), so the tier presentation is checked off-chain by
-//! `web3id-verifier`, which then signs a short-lived [`Attestation`]. This
+//! and hashes), so the tier presentation is checked off-chain by the
+//! verifier service, which then signs a short-lived [`Attestation`]. This
 //! contract checks that ed25519 signature. See `docs/06-open-questions.md` Q1.
+//!
+//! Loan terms (set at init):
+//! - a flat `interest_bps` on the principal: borrow 100, pay back 105;
+//! - repaid in `term / installment_period` equal installments, one due every
+//!   `installment_period` after the loan starts (testnet: every 6 hours for
+//!   90 days, 360 installments). Paying early or more is always allowed;
+//! - no late fees;
+//! - once the oldest unpaid installment is `default_after` overdue, anyone may
+//!   mark the loan defaulted.
+//!
+//! Lenders: a deposit mints shares at the current pool value, which is the
+//! CCD in the contract plus principal still lent out. Interest paid back
+//! raises the pool value, so it is shared by all lenders pro rata.
 //!
 //! Privacy rules this contract keeps:
 //! - The attestation carries the **tier only**, never the credential ID.
 //!   Everything in a contract call is public, and the credit agency knows
 //!   which credential belongs to which person.
-//! - Nothing here calls back to the credit agency. A loan that is still unpaid
-//!   three months after `due` can be marked defaulted by anyone, which logs a
-//!   public `Defaulted` event. Only then does the verifier report that one
+//! - Nothing here calls back to the credit agency. A defaulted loan logs a
+//!   public `Defaulted` event; only then does the verifier report that one
 //!   credential to the agency.
 //!
-//! Late policy: each 30-day period a loan is overdue (up to three) adds a late
-//! fee of `late_fee_bps` of the principal. Repayments clear fees first.
-//!
 //! Simplifications (deliberate): CCD instead of a stablecoin (contracts cannot
-//! hold protocol-level tokens yet), no interest, one open loan per account,
-//! late fees go to an operator-managed reserve, losses from defaults are not
-//! shared out among lenders.
+//! hold protocol-level tokens yet), one open loan per account, defaulted
+//! principal stays in the pool value (losses are not written down).
 #![no_std]
 use concordium_std::*;
 
 /// Domain separator for the signed borrow message, so a verifier signature
 /// cannot be replayed for any other purpose.
 pub const BORROW_DOMAIN: &[u8] = b"P2PFinance/borrow/v1";
-
-/// Length of one late period.
-pub const LATE_PERIOD: Duration = Duration::from_days(30);
-/// Late periods that carry a fee. A loan still unpaid when the last one ends
-/// is in default.
-pub const LATE_PERIODS: u8 = 3;
 
 /// What the off-chain verifier signs after checking the borrower's Web3 ID
 /// tier presentation.
@@ -60,10 +62,15 @@ pub struct InitParams {
     pub verifier_key: PublicKeyEd25519,
     /// Maximum loan per tier. `tier_limits[0]` is tier 1, and so on.
     pub tier_limits: Vec<Amount>,
-    /// How long a borrower has to repay.
-    pub loan_duration: Duration,
-    /// Late fee per overdue period, in basis points of the principal.
-    pub late_fee_bps: u32,
+    /// Total length of a loan.
+    pub term: Duration,
+    /// Time between installments. Must divide `term`.
+    pub installment_period: Duration,
+    /// Flat interest on the principal, in basis points (500 = 5%).
+    pub interest_bps: u32,
+    /// How long the oldest unpaid installment may be overdue before the loan
+    /// can be marked defaulted.
+    pub default_after: Duration,
 }
 
 #[derive(Serialize, SchemaType)]
@@ -76,52 +83,106 @@ pub struct BorrowParams {
 #[derive(Serialize, SchemaType, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Loan {
     pub principal: Amount,
-    /// Principal still owed.
-    pub outstanding: Amount,
-    /// Late fees charged and not yet paid.
-    pub fees_owed: Amount,
-    /// How many late periods have been charged so far (0..=LATE_PERIODS).
-    pub late_periods_charged: u8,
+    /// Principal plus interest: everything the borrower pays over the loan.
+    pub total_due: Amount,
+    /// Paid so far.
+    pub repaid: Amount,
     pub tier: u8,
-    pub due: Timestamp,
+    pub start: Timestamp,
+    pub installment_period: Duration,
+    pub installments: u32,
     /// Attestation nonce. Public and meaningless on its own; the verifier uses
     /// it to find the credential if, and only if, the loan defaults.
     pub nonce: u64,
     pub defaulted: bool,
 }
 
+fn mul_div(a: u64, b: u64, c: u64) -> u64 { (u128::from(a) * u128::from(b) / u128::from(c)) as u64 }
+
 impl Loan {
-    /// Total the borrower must pay to close the loan.
-    pub fn owed(&self) -> Amount { self.outstanding + self.fees_owed }
-}
+    pub fn remaining(&self) -> Amount { self.total_due - self.repaid }
 
-/// Number of late periods that have started at `now` (capped at LATE_PERIODS).
-pub fn late_periods(due: Timestamp, now: Timestamp) -> u8 {
-    if now <= due {
-        return 0;
+    /// Cumulative amount due after `k` installments (rounded down; the last
+    /// one is exactly `total_due`).
+    pub fn due_after(&self, k: u32) -> Amount {
+        let k = k.min(self.installments);
+        Amount::from_micro_ccd(mul_div(self.total_due.micro_ccd, u64::from(k), u64::from(self.installments)))
     }
-    let late = now.timestamp_millis() - due.timestamp_millis();
-    let started = late.saturating_sub(1) / LATE_PERIOD.millis() + 1;
-    if started >= u64::from(LATE_PERIODS) { LATE_PERIODS } else { started as u8 }
-}
 
-/// True once the last fee-bearing period has fully passed.
-pub fn default_reached(due: Timestamp, now: Timestamp) -> bool {
-    now.timestamp_millis() >= due.timestamp_millis() + LATE_PERIOD.millis() * u64::from(LATE_PERIODS)
-}
-
-/// One late fee for this principal.
-pub fn late_fee(principal: Amount, bps: u32) -> Amount {
-    Amount::from_micro_ccd((u128::from(principal.micro_ccd) * u128::from(bps) / 10_000) as u64)
-}
-
-/// Charge any late periods that have started but not been charged yet.
-pub fn accrue(loan: &mut Loan, now: Timestamp, bps: u32) {
-    let started = late_periods(loan.due, now);
-    while loan.late_periods_charged < started {
-        loan.fees_owed += late_fee(loan.principal, bps);
-        loan.late_periods_charged += 1;
+    /// When installment `k` (1-based) falls due.
+    pub fn deadline(&self, k: u32) -> Timestamp {
+        Timestamp::from_timestamp_millis(
+            self.start.timestamp_millis() + self.installment_period.millis() * u64::from(k),
+        )
     }
+
+    /// Installments whose deadline has passed at `now`.
+    pub fn installments_passed(&self, now: Timestamp) -> u32 {
+        if now <= self.start {
+            return 0;
+        }
+        let n = (now.timestamp_millis() - self.start.timestamp_millis()) / self.installment_period.millis();
+        n.min(u64::from(self.installments)) as u32
+    }
+
+    /// Amount that should have been paid by `now`, minus what was paid.
+    pub fn arrears(&self, now: Timestamp) -> Amount {
+        let due = self.due_after(self.installments_passed(now));
+        if due > self.repaid { due - self.repaid } else { Amount::zero() }
+    }
+
+    /// The first installment not yet fully covered by repayments.
+    pub fn next_installment(&self) -> u32 {
+        // Start from the real-number estimate and step to the exact answer.
+        let mut k = mul_div(self.repaid.micro_ccd, u64::from(self.installments), self.total_due.micro_ccd) as u32;
+        while k < self.installments && self.due_after(k + 1) <= self.repaid {
+            k += 1;
+        }
+        while k > 0 && self.due_after(k) > self.repaid {
+            k -= 1;
+        }
+        (k + 1).min(self.installments)
+    }
+
+    /// True once the oldest unpaid installment is `default_after` overdue.
+    pub fn default_reached(&self, now: Timestamp, default_after: Duration) -> bool {
+        if self.remaining() == Amount::zero() {
+            return false;
+        }
+        let oldest = self.deadline(self.next_installment());
+        now.timestamp_millis() >= oldest.timestamp_millis() + default_after.millis()
+    }
+
+    /// Share of `paid` that counts as principal (the rest is interest).
+    pub fn principal_part(&self, paid: Amount) -> Amount {
+        if paid >= self.total_due {
+            return self.principal;
+        }
+        Amount::from_micro_ccd(mul_div(paid.micro_ccd, self.principal.micro_ccd, self.total_due.micro_ccd))
+    }
+}
+
+/// What the frontend shows a borrower.
+#[derive(Serialize, SchemaType, Debug, PartialEq, Eq)]
+pub struct LoanStatus {
+    pub loan: Loan,
+    pub remaining: Amount,
+    /// Overdue right now (0 when on schedule).
+    pub arrears: Amount,
+    /// The next installment the borrower has not yet covered.
+    pub next_installment: u32,
+    pub next_deadline: Timestamp,
+    /// Paying this now brings the loan up to and including `next_installment`.
+    pub to_next_installment: Amount,
+    pub installments_passed: u32,
+    pub can_be_defaulted: bool,
+}
+
+#[derive(Serialize, SchemaType, Debug, PartialEq, Eq)]
+pub struct LenderPosition {
+    pub shares: u64,
+    /// What the shares are worth now.
+    pub value: Amount,
 }
 
 #[derive(Serialize, SchemaType, Debug, PartialEq, Eq)]
@@ -129,12 +190,18 @@ pub struct PoolView {
     pub admin: AccountAddress,
     pub verifier_key: PublicKeyEd25519,
     pub tier_limits: Vec<Amount>,
-    pub loan_duration: Duration,
-    pub late_fee_bps: u32,
-    pub total_deposits: Amount,
-    pub total_outstanding: Amount,
-    pub fees_collected: Amount,
+    pub term: Duration,
+    pub installment_period: Duration,
+    pub interest_bps: u32,
+    pub default_after: Duration,
+    pub total_shares: u64,
+    /// Principal lent out and not yet paid back.
+    pub outstanding_principal: Amount,
+    /// CCD the contract holds: what can be borrowed or withdrawn now.
     pub liquidity: Amount,
+    /// liquidity + outstanding_principal.
+    pub pool_value: Amount,
+    pub open_loans: u32,
 }
 
 #[derive(Serial, DeserialWithState)]
@@ -143,25 +210,32 @@ pub struct State<S = StateApi> {
     admin: AccountAddress,
     verifier_key: PublicKeyEd25519,
     tier_limits: Vec<Amount>,
-    loan_duration: Duration,
-    late_fee_bps: u32,
-    deposits: StateMap<AccountAddress, Amount, S>,
+    term: Duration,
+    installment_period: Duration,
+    interest_bps: u32,
+    default_after: Duration,
+    shares: StateMap<AccountAddress, u64, S>,
+    total_shares: u64,
     loans: StateMap<AccountAddress, Loan, S>,
+    open_loans: u32,
     used_nonces: StateSet<u64, S>,
-    total_deposits: Amount,
-    total_outstanding: Amount,
-    /// Late fees paid in and not yet withdrawn by the operator.
-    fees_collected: Amount,
+    outstanding_principal: Amount,
 }
 
 #[derive(Serialize, SchemaType, Debug, PartialEq, Eq)]
 pub enum Event {
-    Deposited { lender: AccountAddress, amount: Amount },
-    Withdrawn { lender: AccountAddress, amount: Amount },
-    Borrowed { borrower: AccountAddress, amount: Amount, tier: u8, due: Timestamp, nonce: u64 },
-    Repaid { borrower: AccountAddress, amount: Amount, outstanding: Amount, fees_owed: Amount },
-    Defaulted { borrower: AccountAddress, nonce: u64, outstanding: Amount, fees_owed: Amount },
-    FeesWithdrawn { amount: Amount },
+    Deposited { lender: AccountAddress, amount: Amount, shares: u64 },
+    Withdrawn { lender: AccountAddress, amount: Amount, shares: u64 },
+    Borrowed {
+        borrower: AccountAddress,
+        amount: Amount,
+        total_due: Amount,
+        tier: u8,
+        installments: u32,
+        nonce: u64,
+    },
+    Repaid { borrower: AccountAddress, amount: Amount, remaining: Amount },
+    Defaulted { borrower: AccountAddress, nonce: u64, remaining: Amount },
 }
 
 #[derive(Debug, PartialEq, Eq, Reject, Serialize, SchemaType)]
@@ -181,11 +255,11 @@ pub enum Error {
     InsufficientLiquidity,
     NoLoan,
     OverRepayment,
-    InsufficientDeposit,
+    InsufficientShares,
     NoTierLimits,
+    BadSchedule,
     NotInDefault,
     AlreadyDefaulted,
-    InsufficientFees,
     TransferFailed,
     LogFull,
     LogMalformed,
@@ -214,6 +288,11 @@ pub fn borrow_message(contract: ContractAddress, attestation: &Attestation) -> V
     msg
 }
 
+/// Principal plus flat interest.
+pub fn total_due(principal: Amount, interest_bps: u32) -> Amount {
+    principal + Amount::from_micro_ccd(mul_div(principal.micro_ccd, u64::from(interest_bps), 10_000))
+}
+
 fn sender_account(ctx: &ReceiveContext) -> Result<AccountAddress, Error> {
     match ctx.sender() {
         Address::Account(a) => Ok(a),
@@ -226,26 +305,45 @@ fn ensure_admin(ctx: &ReceiveContext, host: &Host<State>) -> Result<(), Error> {
     Ok(())
 }
 
+fn status(loan: &Loan, now: Timestamp, default_after: Duration) -> LoanStatus {
+    let next = loan.next_installment();
+    LoanStatus {
+        loan: *loan,
+        remaining: loan.remaining(),
+        arrears: loan.arrears(now),
+        next_installment: next,
+        next_deadline: loan.deadline(next),
+        to_next_installment: loan.due_after(next) - loan.repaid,
+        installments_passed: loan.installments_passed(now),
+        can_be_defaulted: !loan.defaulted && loan.default_reached(now, default_after),
+    }
+}
+
 #[init(contract = "p2p-lending", parameter = "InitParams", error = "Error")]
 fn init(ctx: &InitContext, state_builder: &mut StateBuilder) -> Result<State, Error> {
-    let params: InitParams = ctx.parameter_cursor().get()?;
-    ensure!(!params.tier_limits.is_empty(), Error::NoTierLimits);
+    let p: InitParams = ctx.parameter_cursor().get()?;
+    ensure!(!p.tier_limits.is_empty(), Error::NoTierLimits);
+    let period = p.installment_period.millis();
+    ensure!(period > 0 && p.term.millis() >= period && p.term.millis() % period == 0, Error::BadSchedule);
+    ensure!(p.term.millis() / period <= u64::from(u32::MAX), Error::BadSchedule);
     Ok(State {
         admin: ctx.init_origin(),
-        verifier_key: params.verifier_key,
-        tier_limits: params.tier_limits,
-        loan_duration: params.loan_duration,
-        late_fee_bps: params.late_fee_bps,
-        deposits: state_builder.new_map(),
+        verifier_key: p.verifier_key,
+        tier_limits: p.tier_limits,
+        term: p.term,
+        installment_period: p.installment_period,
+        interest_bps: p.interest_bps,
+        default_after: p.default_after,
+        shares: state_builder.new_map(),
+        total_shares: 0,
         loans: state_builder.new_map(),
+        open_loans: 0,
         used_nonces: state_builder.new_set(),
-        total_deposits: Amount::zero(),
-        total_outstanding: Amount::zero(),
-        fees_collected: Amount::zero(),
+        outstanding_principal: Amount::zero(),
     })
 }
 
-/// Lender supplies CCD to the pool.
+/// Lender supplies CCD and receives shares at the current pool value.
 #[receive(contract = "p2p-lending", name = "deposit", payable, mutable, enable_logger, error = "Error")]
 fn deposit(
     ctx: &ReceiveContext,
@@ -255,30 +353,48 @@ fn deposit(
 ) -> Result<(), Error> {
     let lender = sender_account(ctx)?;
     ensure!(amount > Amount::zero(), Error::ZeroAmount);
+    // self_balance already includes `amount`.
+    let value_before = host.self_balance() - amount + host.state().outstanding_principal;
     let state = host.state_mut();
-    *state.deposits.entry(lender).or_insert(Amount::zero()) += amount;
-    state.total_deposits += amount;
-    logger.log(&Event::Deposited { lender, amount })?;
+    let shares = if state.total_shares == 0 || value_before == Amount::zero() {
+        amount.micro_ccd
+    } else {
+        mul_div(amount.micro_ccd, state.total_shares, value_before.micro_ccd)
+    };
+    ensure!(shares > 0, Error::ZeroAmount);
+    *state.shares.entry(lender).or_insert(0) += shares;
+    state.total_shares += shares;
+    logger.log(&Event::Deposited { lender, amount, shares })?;
     Ok(())
 }
 
-/// Lender takes CCD back out, limited by their deposit and by what is not
-/// currently lent out.
+/// Lender takes CCD out. Burns the shares worth `amount` (rounded up), and is
+/// limited by what is not currently lent out.
 #[receive(contract = "p2p-lending", name = "withdraw", parameter = "Amount", mutable, enable_logger, error = "Error")]
 fn withdraw(ctx: &ReceiveContext, host: &mut Host<State>, logger: &mut Logger) -> Result<(), Error> {
     let lender = sender_account(ctx)?;
     let amount: Amount = ctx.parameter_cursor().get()?;
     ensure!(amount > Amount::zero(), Error::ZeroAmount);
-    ensure!(host.self_balance() >= amount, Error::InsufficientLiquidity);
-    {
+    let balance = host.self_balance();
+    ensure!(balance >= amount, Error::InsufficientLiquidity);
+    let value = (balance + host.state().outstanding_principal).micro_ccd;
+    let shares = {
         let state = host.state_mut();
-        let mut dep = state.deposits.get_mut(&lender).ok_or(Error::InsufficientDeposit)?;
-        ensure!(*dep >= amount, Error::InsufficientDeposit);
-        *dep -= amount;
-        state.total_deposits -= amount;
-    }
+        let total = u128::from(state.total_shares);
+        let burn = (u128::from(amount.micro_ccd) * total).div_ceil(u128::from(value)) as u64;
+        let mut held = state.shares.get_mut(&lender).ok_or(Error::InsufficientShares)?;
+        ensure!(*held >= burn, Error::InsufficientShares);
+        *held -= burn;
+        let now_empty = *held == 0;
+        drop(held);
+        if now_empty {
+            state.shares.remove(&lender);
+        }
+        state.total_shares -= burn;
+        burn
+    };
     host.invoke_transfer(&lender, amount)?;
-    logger.log(&Event::Withdrawn { lender, amount })?;
+    logger.log(&Event::Withdrawn { lender, amount, shares })?;
     Ok(())
 }
 
@@ -326,29 +442,41 @@ fn borrow(
     ensure!(host.state().loans.get(&borrower).is_none(), Error::LoanAlreadyOpen);
     ensure!(host.self_balance() >= params.amount, Error::InsufficientLiquidity);
 
-    let due = now.checked_add(host.state().loan_duration).ok_or(Error::ParseParams)?;
+    let loan = {
+        let s = host.state();
+        Loan {
+            principal: params.amount,
+            total_due: total_due(params.amount, s.interest_bps),
+            repaid: Amount::zero(),
+            tier: att.tier,
+            start: now,
+            installment_period: s.installment_period,
+            installments: (s.term.millis() / s.installment_period.millis()) as u32,
+            nonce: att.nonce,
+            defaulted: false,
+        }
+    };
     {
         let state = host.state_mut();
         state.used_nonces.insert(att.nonce);
-        let _ = state.loans.insert(borrower, Loan {
-            principal: params.amount,
-            outstanding: params.amount,
-            fees_owed: Amount::zero(),
-            late_periods_charged: 0,
-            tier: att.tier,
-            due,
-            nonce: att.nonce,
-            defaulted: false,
-        });
-        state.total_outstanding += params.amount;
+        let _ = state.loans.insert(borrower, loan);
+        state.open_loans += 1;
+        state.outstanding_principal += params.amount;
     }
     host.invoke_transfer(&borrower, params.amount)?;
-    logger.log(&Event::Borrowed { borrower, amount: params.amount, tier: att.tier, due, nonce: att.nonce })?;
+    logger.log(&Event::Borrowed {
+        borrower,
+        amount: params.amount,
+        total_due: loan.total_due,
+        tier: att.tier,
+        installments: loan.installments,
+        nonce: att.nonce,
+    })?;
     Ok(())
 }
 
-/// Borrower pays back, in full or in part. Late fees are charged first and
-/// paid first. No overpaying.
+/// Borrower pays any amount up to what remains: one installment, the arrears,
+/// or the whole loan. The loan closes when fully paid.
 #[receive(contract = "p2p-lending", name = "repay", payable, mutable, enable_logger, error = "Error")]
 fn repay(
     ctx: &ReceiveContext,
@@ -358,65 +486,40 @@ fn repay(
 ) -> Result<(), Error> {
     let borrower = sender_account(ctx)?;
     ensure!(amount > Amount::zero(), Error::ZeroAmount);
-    let now = ctx.metadata().slot_time();
     let state = host.state_mut();
-    let bps = state.late_fee_bps;
-    let (fee_part, principal_part, outstanding, fees_owed) = {
+    let (principal_paid, remaining) = {
         let mut loan = state.loans.get_mut(&borrower).ok_or(Error::NoLoan)?;
-        accrue(&mut loan, now, bps);
-        ensure!(amount <= loan.owed(), Error::OverRepayment);
-        let fee_part = if amount < loan.fees_owed { amount } else { loan.fees_owed };
-        let principal_part = amount - fee_part;
-        loan.fees_owed -= fee_part;
-        loan.outstanding -= principal_part;
-        (fee_part, principal_part, loan.outstanding, loan.fees_owed)
+        ensure!(amount <= loan.remaining(), Error::OverRepayment);
+        let before = loan.principal_part(loan.repaid);
+        loan.repaid += amount;
+        (loan.principal_part(loan.repaid) - before, loan.remaining())
     };
-    state.fees_collected += fee_part;
-    state.total_outstanding -= principal_part;
-    if outstanding == Amount::zero() && fees_owed == Amount::zero() {
+    state.outstanding_principal -= principal_paid;
+    if remaining == Amount::zero() {
         state.loans.remove(&borrower);
+        state.open_loans -= 1;
     }
-    logger.log(&Event::Repaid { borrower, amount, outstanding, fees_owed })?;
+    logger.log(&Event::Repaid { borrower, amount, remaining })?;
     Ok(())
 }
 
-/// Anyone may mark a loan defaulted once it is still unpaid after the last
-/// late period. The public `Defaulted` event is what the verifier acts on, so
-/// every report to the credit agency matches a default anyone can check.
+/// Anyone may mark a loan defaulted once its oldest unpaid installment is
+/// `default_after` overdue. The public `Defaulted` event is what the verifier
+/// acts on, so every report to the credit agency matches a default anyone can
+/// check. A defaulted loan can still be repaid.
 #[receive(contract = "p2p-lending", name = "markDefault", parameter = "AccountAddress", mutable, enable_logger, error = "Error")]
 fn mark_default(ctx: &ReceiveContext, host: &mut Host<State>, logger: &mut Logger) -> Result<(), Error> {
     let borrower: AccountAddress = ctx.parameter_cursor().get()?;
     let now = ctx.metadata().slot_time();
     let state = host.state_mut();
-    let bps = state.late_fee_bps;
+    let default_after = state.default_after;
     let mut loan = state.loans.get_mut(&borrower).ok_or(Error::NoLoan)?;
     ensure!(!loan.defaulted, Error::AlreadyDefaulted);
-    ensure!(default_reached(loan.due, now), Error::NotInDefault);
-    accrue(&mut loan, now, bps);
+    ensure!(loan.default_reached(now, default_after), Error::NotInDefault);
     loan.defaulted = true;
-    let event = Event::Defaulted {
-        borrower,
-        nonce: loan.nonce,
-        outstanding: loan.outstanding,
-        fees_owed: loan.fees_owed,
-    };
+    let event = Event::Defaulted { borrower, nonce: loan.nonce, remaining: loan.remaining() };
     drop(loan);
     logger.log(&event)?;
-    Ok(())
-}
-
-/// Operator takes collected late fees out of the pool.
-#[receive(contract = "p2p-lending", name = "withdrawFees", parameter = "Amount", mutable, enable_logger, error = "Error")]
-fn withdraw_fees(ctx: &ReceiveContext, host: &mut Host<State>, logger: &mut Logger) -> Result<(), Error> {
-    ensure_admin(ctx, host)?;
-    let amount: Amount = ctx.parameter_cursor().get()?;
-    ensure!(amount > Amount::zero(), Error::ZeroAmount);
-    ensure!(host.state().fees_collected >= amount, Error::InsufficientFees);
-    ensure!(host.self_balance() >= amount, Error::InsufficientLiquidity);
-    host.state_mut().fees_collected -= amount;
-    let admin = host.state().admin;
-    host.invoke_transfer(&admin, amount)?;
-    logger.log(&Event::FeesWithdrawn { amount })?;
     Ok(())
 }
 
@@ -427,6 +530,7 @@ fn set_verifier_key(ctx: &ReceiveContext, host: &mut Host<State>) -> Result<(), 
     Ok(())
 }
 
+/// Changes the per-tier limits for new loans. Open loans keep their terms.
 #[receive(contract = "p2p-lending", name = "setTierLimits", parameter = "Vec<Amount>", mutable, error = "Error")]
 fn set_tier_limits(ctx: &ReceiveContext, host: &mut Host<State>) -> Result<(), Error> {
     ensure_admin(ctx, host)?;
@@ -439,36 +543,51 @@ fn set_tier_limits(ctx: &ReceiveContext, host: &mut Host<State>) -> Result<(), E
 #[receive(contract = "p2p-lending", name = "view", return_value = "PoolView", error = "Error")]
 fn view(_ctx: &ReceiveContext, host: &Host<State>) -> Result<PoolView, Error> {
     let s = host.state();
+    let liquidity = host.self_balance();
     Ok(PoolView {
         admin: s.admin,
         verifier_key: s.verifier_key,
         tier_limits: s.tier_limits.clone(),
-        loan_duration: s.loan_duration,
-        late_fee_bps: s.late_fee_bps,
-        total_deposits: s.total_deposits,
-        total_outstanding: s.total_outstanding,
-        fees_collected: s.fees_collected,
-        liquidity: host.self_balance(),
+        term: s.term,
+        installment_period: s.installment_period,
+        interest_bps: s.interest_bps,
+        default_after: s.default_after,
+        total_shares: s.total_shares,
+        outstanding_principal: s.outstanding_principal,
+        liquidity,
+        pool_value: liquidity + s.outstanding_principal,
+        open_loans: s.open_loans,
     })
 }
 
+/// The stored loan. The verifier reads this (nonce, defaulted).
 #[receive(contract = "p2p-lending", name = "loanOf", parameter = "AccountAddress", return_value = "Option<Loan>", error = "Error")]
 fn loan_of(ctx: &ReceiveContext, host: &Host<State>) -> Result<Option<Loan>, Error> {
     let who: AccountAddress = ctx.parameter_cursor().get()?;
-    let now = ctx.metadata().slot_time();
-    let bps = host.state().late_fee_bps;
-    // Show fees as of now, including periods not yet written to state.
-    Ok(host.state().loans.get(&who).map(|l| {
-        let mut loan = *l;
-        accrue(&mut loan, now, bps);
-        loan
-    }))
+    Ok(host.state().loans.get(&who).map(|l| *l))
 }
 
-#[receive(contract = "p2p-lending", name = "depositOf", parameter = "AccountAddress", return_value = "Amount", error = "Error")]
-fn deposit_of(ctx: &ReceiveContext, host: &Host<State>) -> Result<Amount, Error> {
+/// The loan with its schedule worked out as of now. The frontend reads this.
+#[receive(contract = "p2p-lending", name = "loanStatus", parameter = "AccountAddress", return_value = "Option<LoanStatus>", error = "Error")]
+fn loan_status(ctx: &ReceiveContext, host: &Host<State>) -> Result<Option<LoanStatus>, Error> {
     let who: AccountAddress = ctx.parameter_cursor().get()?;
-    Ok(host.state().deposits.get(&who).map(|d| *d).unwrap_or(Amount::zero()))
+    let now = ctx.metadata().slot_time();
+    let default_after = host.state().default_after;
+    Ok(host.state().loans.get(&who).map(|l| status(&l, now, default_after)))
+}
+
+#[receive(contract = "p2p-lending", name = "depositOf", parameter = "AccountAddress", return_value = "LenderPosition", error = "Error")]
+fn deposit_of(ctx: &ReceiveContext, host: &Host<State>) -> Result<LenderPosition, Error> {
+    let who: AccountAddress = ctx.parameter_cursor().get()?;
+    let s = host.state();
+    let shares = s.shares.get(&who).map(|d| *d).unwrap_or(0);
+    let value = if s.total_shares == 0 {
+        Amount::zero()
+    } else {
+        let pool = (host.self_balance() + s.outstanding_principal).micro_ccd;
+        Amount::from_micro_ccd(mul_div(shares, pool, s.total_shares))
+    };
+    Ok(LenderPosition { shares, value })
 }
 
 /// Returns the exact bytes the verifier has to sign for this attestation, so

@@ -16,11 +16,12 @@ export type Attestation = {
 
 export type Loan = {
     principal: bigint; // microCCD
-    outstanding: bigint;
-    feesOwed: bigint;
-    latePeriodsCharged: number;
+    totalDue: bigint; // principal + interest
+    repaid: bigint;
     tier: number;
-    due: bigint; // ms
+    start: bigint; // ms
+    installmentPeriod: bigint; // ms
+    installments: number;
     nonce: bigint;
     defaulted: boolean;
 };
@@ -51,7 +52,7 @@ export function borrowMessage(pool: ContractRef, a: Attestation): Buffer {
     return Buffer.concat([BORROW_DOMAIN, contractBytes(pool), attestationBytes(a)]);
 }
 
-const LOAN_LEN = 8 * 3 + 1 + 1 + 8 + 8 + 1;
+const LOAN_LEN = 8 * 3 + 1 + 8 + 8 + 4 + 8 + 1;
 
 /** Decode the `loanOf` return value, `Option<Loan>`. */
 export function decodeOptionLoan(bytes: Uint8Array): Loan | null {
@@ -65,14 +66,20 @@ export function decodeOptionLoan(bytes: Uint8Array): Loan | null {
         return v;
     };
     const next8 = () => b[o++];
+    const next32 = () => {
+        const v = b.readUInt32LE(o);
+        o += 4;
+        return v;
+    };
     const principal = next64();
-    const outstanding = next64();
-    const feesOwed = next64();
-    const latePeriodsCharged = next8();
+    const totalDue = next64();
+    const repaid = next64();
     const tier = next8();
-    const due = next64();
+    const start = next64();
+    const installmentPeriod = next64();
+    const installments = next32();
     const nonce = next64();
     const defaulted = next8();
     if (defaulted > 1) throw new Error('bad bool in loanOf return value');
-    return { principal, outstanding, feesOwed, latePeriodsCharged, tier, due, nonce, defaulted: defaulted === 1 };
+    return { principal, totalDue, repaid, tier, start, installmentPeriod, installments, nonce, defaulted: defaulted === 1 };
 }

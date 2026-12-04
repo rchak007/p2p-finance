@@ -192,3 +192,13 @@ Full treatment in `docs/01-project.md`, "The hard problems".
   IdPs set to 0–5 (testnet listing omitted 2, yet Agency1/Operator1 are on IdP 2).
 - Credential issuer run: `vendor/concordium-web3id/target/release/web3id-issuer --node https://grpc.testnet.concordium.com:20000
   --registry "<13227,0>" --wallet keys/agency1.wallet.json --issuer-key keys/agency1-issuer.json --network testnet --listen-address 127.0.0.1:8090`
+
+### 2026-12-04: installment loans, pool redeployed as 13259,0
+- User's new terms: good credit 100 CCD (tier 2), fair 50 CCD (tier 1), poor = no credential.
+  5% flat interest, 90 days, installment every 6h (360), no late fees.
+- Contract rewritten: `InitParams{verifier_key, tier_limits, term, installment_period, interest_bps, default_after}`,
+  lender shares (interest goes to lenders), `loanStatus` view (arrears, next installment), default when the
+  oldest unpaid installment is `default_after` (1d) overdue. Late fees and `withdrawFees` removed.
+  22 contract tests + 17 verifier tests pass; loan byte vector re-pinned (new `Loan` layout, 54 bytes).
+- Module `aa170339…29e2`, pool **`13259,0`**. Verifier `.env`: POOL_CONTRACT=13259,0, MAX_TIER=2.
+- Pool `13257,0` retired (never funded).

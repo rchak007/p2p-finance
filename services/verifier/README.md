@@ -43,7 +43,8 @@ For each attestation the verifier stores `nonce → {account, tier, credential}`
 | Loan with this nonce, `defaulted` | Reports to the agency, then **deletes the record** |
 
 So the link exists only while it might be needed. A report only ever follows a
-public `Defaulted` event (`markDefault`, three late months after due), and it names
+public `Defaulted` event (`markDefault`, once the oldest unpaid installment is
+`default_after` overdue), and it names
 the pool and nonce, so the agency or anyone else can check it against the chain.
 
 Reports are signed with the verifier key (`x-verifier-signature`, ed25519 over the
@@ -54,7 +55,7 @@ body) and POSTed to `AGENCY_REPORT_URL`. Without a URL they go to
 { "type": "p2pfinance.default.v1", "pool": {"index": "…", "subindex": "0"},
   "borrower": "<account>", "nonce": "…", "tier": 2,
   "credential": { "registry": {"index": "…", "subindex": "0"}, "holder": "<holder public key>" },
-  "outstandingMicroCcd": "…", "feesOwedMicroCcd": "…", "due": "…", "reportedAt": "…" }
+  "principalMicroCcd": "…", "remainingMicroCcd": "…", "loanStart": "…", "reportedAt": "…" }
 ```
 
 ## HTTP API

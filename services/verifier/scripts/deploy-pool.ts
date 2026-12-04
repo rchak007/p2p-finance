@@ -26,9 +26,11 @@ if (existsSync(OUT)) {
 }
 
 const POLICY = {
-    tierLimitsCcd: [100, 500, 1000], // tier 1, 2, 3
-    loanDuration: '30d',
-    lateFeeBps: 500, // 5% of principal per late month, three months, then default
+    tierLimitsCcd: [50, 100], // tier 1 = fair credit, tier 2 = good credit; poor credit gets no credential
+    term: '90d',
+    installmentPeriod: '6h', // 360 installments
+    interestBps: 500, // 5% flat: borrow 100, pay back 105
+    defaultAfter: '1d', // oldest unpaid installment this overdue -> loan can be marked defaulted
 };
 
 const client = testnetClient();
@@ -62,8 +64,10 @@ const name = ContractName.fromString('p2p-lending');
 const params = {
     verifier_key: verifierKey,
     tier_limits: POLICY.tierLimitsCcd.map((c) => String(BigInt(c) * 1_000_000n)),
-    loan_duration: POLICY.loanDuration,
-    late_fee_bps: POLICY.lateFeeBps,
+    term: POLICY.term,
+    installment_period: POLICY.installmentPeriod,
+    interest_bps: POLICY.interestBps,
+    default_after: POLICY.defaultAfter,
 };
 const param = serializeInitContractParameters(name, params, schema.buffer);
 

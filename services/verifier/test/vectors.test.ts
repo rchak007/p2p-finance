@@ -8,7 +8,7 @@ import { Ed25519Signer } from '../src/signer.ts';
 
 const BORROW_MESSAGE_HEX =
     '50325046696e616e63652f626f72726f772f7631e11000000000000000000000000000000303030303030303030303030303030303030303030303030303030303030303020068e5cf8b0100000807060504030201';
-const LOAN_HEX = '010084d7170000000080c00d1600000000002d31010000000001020030646a8c010000080706050403020101';
+const LOAN_HEX = '0100e1f50500000000402c420600000000a5e6080000000000020068e5cf8b010000009749010000000068010000080706050403020101';
 const VERIFIER_PUBKEY_HEX = 'ea4a6c63e29c520abef5507b132ec5f9954776aebebe7b92421eea691446d22c';
 
 test('borrow message matches the contract', () => {
@@ -21,12 +21,13 @@ test('borrow message matches the contract', () => {
 
 test('loanOf return value decodes', () => {
     assert.deepEqual(decodeOptionLoan(Buffer.from(LOAN_HEX, 'hex')), {
-        principal: 400_000_000n,
-        outstanding: 370_000_000n,
-        feesOwed: 20_000_000n,
-        latePeriodsCharged: 1,
+        principal: 100_000_000n,
+        totalDue: 105_000_000n,
+        repaid: 583_333n,
         tier: 2,
-        due: 1_702_592_000_000n,
+        start: 1_700_000_000_000n,
+        installmentPeriod: 21_600_000n,
+        installments: 360,
         nonce: 0x0102030405060708n,
         defaulted: true,
     });

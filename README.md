@@ -58,7 +58,9 @@ paid per query through **x402**.
 ```
 
 1. **Score.** The agency scores the borrower off-chain and issues a Web3 ID credential
-   carrying a tier band (1, 2 or 3) to the borrower's wallet.
+   carrying a tier band to the borrower's wallet: tier 2 for good credit (up to
+   100 CCD), tier 1 for fair credit (up to 50 CCD). Poor credit gets no credential,
+   so the answer is simply no.
 2. **Prove.** The verifier sends a one-time challenge. The borrower's wallet answers
    with a single zero-knowledge presentation covering two credentials:
    - from the **tier credential**: issued by the trusted agency, not revoked, tier ≥ N
@@ -73,9 +75,9 @@ paid per query through **x402**.
    *this account, this tier, valid for a few minutes, single use*.
 4. **Borrow.** The lending pool checks the ed25519 signature on-chain and releases up
    to the tier's limit.
-5. **Repay.** The borrower repays in full or in instalments, and the loan closes.
-6. **Late.** A loan unpaid at its due date enters a three-month late period with a
-   late fee each month (see below).
+5. **Repay.** The loan carries 5% flat interest and is paid back in equal
+   installments over its term (see below). Paying early is always allowed. The
+   interest goes to the lenders.
 
 
 Concordium contracts can verify signatures but not zero-knowledge proofs, so the proof
@@ -104,26 +106,37 @@ it that way:
   contract call is public. The credential ID would let the agency, which knows whose
   credential it is, rebuild anyone's borrowing history from the chain.
 
+## Loan terms
+
+The testnet pool runs on a compressed clock so a whole loan can be demonstrated:
+
+| Term | Testnet value |
+|---|---|
+| Limits | Good credit (tier 2): 100 CCD. Fair credit (tier 1): 50 CCD. Poor: no loan |
+| Interest | 5% flat on the principal: borrow 100, pay back 105 |
+| Length | 90 days |
+| Installments | One every 6 hours: 360 in all, about 0.29 CCD each on a 100 CCD loan |
+| Late fees | None |
+| Default | When the oldest unpaid installment is one day overdue |
+
+Each installment is 1/360 of the total due. The borrower can pay any amount at any
+time: one installment, everything that's overdue, or the whole loan. Paying ahead
+moves the schedule forward. Every term is an `init` parameter, so a real pool would
+use monthly installments and a longer default window.
+
+**Lenders** get pool shares. A deposit buys shares at the current pool value (CCD in
+the pool plus principal lent out). Interest paid back raises that value, so it is
+shared among the lenders in proportion to their shares. A lender can withdraw
+whatever is not currently lent out.
+
 ## When a borrower doesn't repay
 
-It works the way a consumer loan does: late fees first, then collections and a
-credit mark.
+Missed installments show up as arrears. Paying the arrears puts the loan back on
+schedule, and nothing ever reaches the credit agency.
 
-| When | What happens |
-|---|---|
-| Due date | Nothing yet. The loan is simply due |
-| Late month 1 | Late fee of 5% of the principal |
-| Late month 2 | Another 5% |
-| Late month 3 | Another 5%. Last chance to catch up |
-| After month 3, still unpaid | **Default.** Reported to the credit agency |
-
-Catching up means paying everything owed, principal plus fees. Payments clear fees
-first. A borrower who catches up at any point in the three months closes the loan, and
-nothing ever reaches the credit agency.
-
-**Default.** Once the third late month has passed, anyone can call `markDefault` on
-the loan. The pool logs a public `Defaulted` event with the account, the amount owed
-and the attestation nonce. The verifier is the only party that can link that nonce
+**Default.** Once the oldest unpaid installment is a day overdue, anyone can call
+`markDefault` on the loan. The pool logs a public `Defaulted` event with the account,
+the amount still owed and the attestation nonce. The verifier is the only party that can link that nonce
 to a tier credential, because it checked the borrower's proof. It reports that one
 credential and the amount to the credit agency, which then:
 
@@ -136,7 +149,7 @@ credential and the amount to the credit agency, which then:
 
 Because the report only ever follows a public `Defaulted` event, anyone can audit
 that the verifier reported genuine defaults and nothing else. Loans repaid on time,
-or caught up during the late months, never leave the protocol.
+or caught up in time, never leave the protocol.
 
 ## Why Concordium
 
@@ -178,8 +191,8 @@ npm test
 
 The contract tests run the compiled wasm module on Concordium's contract-testing chain, with
 real ed25519 attestations. They cover the full loan cycle, forged and tampered
-attestations, replays, expiry, tier and liquidity limits, monthly late fees, catching
-up, and default.
+attestations, replays, expiry, tier and liquidity limits, the installment schedule,
+paying early, interest reaching lenders through shares, catching up, and default.
 
 ## Technical implementation
 
@@ -200,14 +213,13 @@ up, and default.
 
 | Entrypoint | Caller | Purpose |
 |---|---|---|
-| `deposit` | lender | Payable. Adds to the lender's deposit |
-| `withdraw(Amount)` | lender | Up to the lender's deposit and the pool's free liquidity |
-| `borrow(BorrowParams)` | borrower | `{attestation, signature, amount}`. Releases funds |
-| `repay` | borrower | Payable. Full or partial. Late fees first, then principal. Never more than owed |
-| `markDefault(AccountAddress)` | anyone | After three late months. Logs `Defaulted` |
+| `deposit` | lender | Payable. Mints pool shares at the current pool value |
+| `withdraw(Amount)` | lender | Burns the shares worth that amount. Limited by free liquidity |
+| `borrow(BorrowParams)` | borrower | `{attestation, signature, amount}`. Releases funds, fixes the schedule |
+| `repay` | borrower | Payable. Any amount up to what remains. Closes the loan when fully paid |
+| `markDefault(AccountAddress)` | anyone | Once the oldest unpaid installment is `default_after` overdue. Logs `Defaulted` |
 | `setVerifierKey`, `setTierLimits` | admin | Rotate the verifier key, adjust per-tier limits |
-| `withdrawFees(Amount)` | admin | Move collected late fees out of the reserve |
-| `view`, `loanOf`, `depositOf` | anyone | Pool totals, liquidity, a loan with fees as of now, a deposit |
+| `view`, `loanOf`, `loanStatus`, `depositOf` | anyone | Pool totals, the stored loan, the loan's schedule as of now (arrears, next installment), a lender's shares and their value |
 | `borrowMessage(Attestation)` | anyone | The exact bytes the verifier must sign |
 
 `borrow` runs its checks in this order, and any failure rejects the whole transaction:
@@ -223,16 +235,19 @@ up, and default.
 The signed message is `"P2PFinance/borrow/v1" ‖ pool contract address ‖ Attestation{borrower, tier, expiry, nonce}`.
 The domain prefix and the contract address stop a signature from being reused for
 another purpose or at another pool. Every state change logs an event (`Deposited`,
-`Withdrawn`, `Borrowed`, `Repaid`, `Defaulted`, `FeesWithdrawn`), so the loan book can
+`Withdrawn`, `Borrowed`, `Repaid`, `Defaulted`), so the loan book can
 be indexed straight from the chain.
 
-### Late fees and default
+### Schedule and default
 
-Late periods are 30 days long, and three of them carry a fee of `late_fee_bps` of the
-principal (500, or 5%, by default). Fees accrue lazily: `repay`, `markDefault` and the
-`loanOf` view each charge any late periods that have started, so nobody has to poke
-the contract every month. A defaulted loan stays open and can still be repaid, which is
-how money recovered by collections comes back to the pool.
+`InitParams{verifier_key, tier_limits, term, installment_period, interest_bps, default_after}`.
+A loan stores its principal, total due, amount repaid, start and period; everything
+else is computed when asked, so nobody has to poke the contract every six hours.
+Installment *k* is due at `start + k × period`, and the amount due after *k*
+installments is `total_due × k / n`, rounded down (the last one is exact). A payment
+counts as principal and interest in proportion, which keeps the pool's outstanding
+principal exact. A defaulted loan stays open and can still be repaid, which is how
+money recovered by collections comes back to the pool.
 
 ### Settlement asset
 

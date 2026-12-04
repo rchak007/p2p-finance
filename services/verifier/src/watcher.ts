@@ -58,9 +58,9 @@ export type DefaultReport = {
     nonce: string;
     tier: number;
     credential: LoanRecord['credential'];
-    outstandingMicroCcd: string;
-    feesOwedMicroCcd: string;
-    due: string;
+    principalMicroCcd: string;
+    remainingMicroCcd: string;
+    loanStart: string;
     reportedAt: string;
 };
 
@@ -72,9 +72,9 @@ export function defaultReport(pool: ContractRef, rec: LoanRecord, loan: Loan, no
         nonce: rec.nonce,
         tier: rec.tier,
         credential: rec.credential,
-        outstandingMicroCcd: loan.outstanding.toString(),
-        feesOwedMicroCcd: loan.feesOwed.toString(),
-        due: new Date(Number(loan.due)).toISOString(),
+        principalMicroCcd: loan.principal.toString(),
+        remainingMicroCcd: (loan.totalDue - loan.repaid).toString(),
+        loanStart: new Date(Number(loan.start)).toISOString(),
         reportedAt: new Date(now).toISOString(),
     };
 }

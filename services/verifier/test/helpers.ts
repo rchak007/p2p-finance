@@ -58,12 +58,13 @@ export function honestAnswer(c: ChallengeJSON): VerifiedPresentation & { credent
 
 export function loan(over: Partial<Loan> = {}): Loan {
     return {
-        principal: 400_000_000n,
-        outstanding: 400_000_000n,
-        feesOwed: 0n,
-        latePeriodsCharged: 0,
+        principal: 100_000_000n,
+        totalDue: 105_000_000n,
+        repaid: 0n,
         tier: 2,
-        due: 2_000_000_000_000n,
+        start: 2_000_000_000_000n,
+        installmentPeriod: 21_600_000n,
+        installments: 360,
         nonce: 1n,
         defaulted: false,
         ...over,

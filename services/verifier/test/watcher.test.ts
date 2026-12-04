@@ -69,7 +69,7 @@ test('a different loan for the same borrower does not count as ours', async () =
 
 test('defaulted loan is reported once, with the credential, then forgotten', async () => {
     const s = setup(record({ status: 'open' }));
-    s.chain.loans.set(BORROWER, loan({ nonce: 1n, defaulted: true, feesOwed: 60_000_000n }));
+    s.chain.loans.set(BORROWER, loan({ nonce: 1n, defaulted: true, repaid: 5_000_000n }));
     s.reporter.fail = true;
     assert.equal((await s.run()).errors, 1);
     assert.equal(s.records.all().length, 1, 'kept for retry');
@@ -87,9 +87,9 @@ test('defaulted loan is reported once, with the credential, then forgotten', asy
             nonce: '1',
             tier: 2,
             credential: { registry: { index: '5000', subindex: '0' }, holder: HOLDER },
-            outstandingMicroCcd: '400000000',
-            feesOwedMicroCcd: '60000000',
-            due: new Date(2_000_000_000_000).toISOString(),
+            principalMicroCcd: '100000000',
+            remainingMicroCcd: '100000000',
+            loanStart: new Date(2_000_000_000_000).toISOString(),
             reportedAt: undefined,
         },
     );
