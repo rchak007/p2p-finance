@@ -1,0 +1,99 @@
+:root {
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --ink: #14212b;
+    --muted: #5b6b78;
+    --line: #dde3e8;
+    --brand: #1b4d6b;
+    --brand-ink: #ffffff;
+    --good: #1f7a4d;
+    --warn: #a86400;
+    --bad: #b3261e;
+    --good-bg: #e6f4ec;
+    --warn-bg: #fdf1df;
+    --bad-bg: #fbe9e7;
+    color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #0f161c;
+        --card: #17222b;
+        --ink: #e6edf2;
+        --muted: #9aabb8;
+        --line: #2a3843;
+        --brand: #4f9cc9;
+        --brand-ink: #08131b;
+        --good: #5cc28f;
+        --warn: #e0a24a;
+        --bad: #f08a80;
+        --good-bg: #16302a;
+        --warn-bg: #33281a;
+        --bad-bg: #3a1f1d;
+        color-scheme: dark;
+    }
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+.page { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.brand { display: flex; gap: 12px; align-items: center; }
+.logo { background: var(--brand); color: var(--brand-ink); font-weight: 800; border-radius: 10px; padding: 10px 8px; font-size: 13px; }
+h1 { margin: 0; font-size: 22px; }
+.brand p { margin: 0; color: var(--muted); font-size: 13px; }
+.account { font-family: ui-monospace, monospace; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; }
+.card > header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+h2 { margin: 0; font-size: 17px; }
+h3 { margin: 0 0 4px; font-size: 15px; }
+.card p { margin: 6px 0 12px; color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 10px 0; }
+.stat { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.stat span { display: block; color: var(--muted); font-size: 12px; }
+.stat strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+.terms { font-size: 13px; }
+.tabs { display: flex; gap: 8px; margin: 4px 0 12px; }
+.tabs button { flex: 1; }
+.tabs button.active { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+button {
+    font: inherit; font-weight: 600; cursor: pointer;
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px;
+}
+button:hover:not(:disabled) { border-color: var(--brand); }
+button:disabled { opacity: 0.55; cursor: progress; }
+button.primary { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+button.danger { color: var(--bad); border-color: var(--bad); }
+button.link { background: none; border: none; color: var(--muted); padding: 4px 0; font-weight: 500; text-decoration: underline; }
+.row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.row.wrap { flex-wrap: wrap; }
+input {
+    font: inherit; width: 140px; min-width: 0;
+    background: var(--bg); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px;
+}
+.unit { color: var(--muted); }
+.status { border-radius: 10px; padding: 9px 12px; margin: 12px 0 0; }
+.status.busy { background: var(--warn-bg); color: var(--warn); }
+.status.error { background: var(--bad-bg); color: var(--bad); }
+.status.ok { background: var(--good-bg); color: var(--good); }
+.steps { list-style: none; padding: 0; margin: 0; }
+.steps li { border-left: 3px solid var(--line); padding: 6px 0 14px 16px; opacity: 0.6; }
+.steps li.current { border-color: var(--brand); opacity: 1; }
+.steps li.done { border-color: var(--good); opacity: 1; }
+.badge { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 10px; }
+.badge.good { background: var(--good-bg); color: var(--good); }
+.badge.warn { background: var(--warn-bg); color: var(--warn); }
+.badge.bad { background: var(--bad-bg); color: var(--bad); }
+.progress { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 6px 0 12px; }
+.progress div { height: 100%; background: var(--good); }
+footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 24px; }
+footer a { color: inherit; }
+@media (max-width: 520px) {
+    .row { flex-wrap: wrap; }
+    input { flex: 1; }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "p2p-finance-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "P2P Finance website: lend, apply, borrow and repay with the Concordium Browser Wallet",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@concordium/browser-wallet-api-helpers": "^3.3.0",
+    "@concordium/web-sdk": "^12.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "typescript": "5.9",
+    "vite": "^7.3.8"
+  }
+}

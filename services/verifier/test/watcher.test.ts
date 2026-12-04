@@ -110,3 +110,25 @@ test('records survive a restart', () => {
     assert.deepEqual(new RecordStore(file).all(), [record()]);
     assert.ok(readFileSync(file, 'utf8').includes(HOLDER));
 });
+
+test('keeper marks a watched loan defaulted one day after a missed installment', async () => {
+    const H = 3_600_000;
+    const s = setup(record({ status: 'open' }));
+    const start = 2_000_000_000_000;
+    s.chain.loans.set(BORROWER, loan({ nonce: 1n, start: BigInt(start) }));
+    const marked: string[] = [];
+    const keeper = { defaultAfterMs: 24 * H, async markDefault(_p: unknown, b: string) { marked.push(b); } };
+    const run = () => sweep({ chain: s.chain, records: s.records, reporter: s.reporter, pool: POOL, now: () => s.clock.t, keeper });
+
+    s.clock.t = start + 29 * H; // installment 1 due at 6h, so default from 30h
+    assert.equal((await run()).marked, 0);
+    s.clock.t = start + 30 * H;
+    assert.equal((await run()).marked, 1);
+    assert.deepEqual(marked, [BORROWER]);
+
+    // Caught up on installments 1..4 (1_166_666): next deadline is 30h, default from 54h.
+    s.chain.loans.set(BORROWER, loan({ nonce: 1n, start: BigInt(start), repaid: 1_166_666n }));
+    assert.equal((await run()).marked, 0);
+    s.clock.t = start + 54 * H;
+    assert.equal((await run()).marked, 1);
+});

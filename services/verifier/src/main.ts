@@ -8,6 +8,8 @@ import { FileReporter, HttpReporter } from './reporter.ts';
 import { makeServer } from './server.ts';
 import { loadSigner } from './signer.ts';
 import { sweep } from './watcher.ts';
+import { GrpcKeeper } from './keeper.ts';
+import { GrpcPoolReader } from './reader.ts';
 import type { Verifier } from './attest.ts';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
@@ -18,6 +20,9 @@ const records = new RecordStore(join(config.dataDir, 'records.json'));
 const reporter = config.agencyReportUrl
     ? new HttpReporter(config.agencyReportUrl, signer)
     : new FileReporter(join(config.dataDir, 'reports.jsonl'), signer);
+
+const keeper = config.keeperAccount ? new GrpcKeeper(config.keeperAccount, config.defaultAfterMs) : undefined;
+if (keeper) console.log(`keeper: ${config.keeperAccount} marks defaults ${config.defaultAfterMs / 3_600_000}h after a missed installment`);
 
 await chain.checkBorrowMessage(config.pool);
 console.log(`pool ${config.pool.index},${config.pool.subindex}: borrowMessage matches`);
@@ -44,13 +49,13 @@ setInterval(async () => {
     if (sweeping) return;
     sweeping = true;
     try {
-        const r = await sweep({ chain, records, reporter, pool: config.pool, now: Date.now });
-        if (r.opened + r.closed + r.expired + r.reported + r.errors > 0) console.log('sweep', r);
+        const r = await sweep({ chain, records, reporter, pool: config.pool, now: Date.now, keeper });
+        if (r.opened + r.closed + r.expired + r.marked + r.reported + r.errors > 0) console.log('sweep', r);
     } finally {
         sweeping = false;
     }
 }, config.watchIntervalMs);
 
-makeServer(verifier, config.corsOrigin).listen(config.port, () => {
+makeServer(verifier, config.corsOrigin, await GrpcPoolReader.create(chain.client, config.pool)).listen(config.port, () => {
     console.log(`verifier listening on :${config.port}, key ${signer.publicKeyHex}`);
 });

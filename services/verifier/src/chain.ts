@@ -35,6 +35,10 @@ export interface Chain {
 
 export class GrpcChain implements Chain {
     readonly #grpc: ConcordiumGRPCClient;
+
+    get client(): ConcordiumGRPCClient {
+        return this.#grpc;
+    }
     readonly #network: Network;
     #globalContext: CryptographicParameters | undefined;
 

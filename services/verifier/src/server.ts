@@ -1,5 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { HttpError, attest, issueChallenge, type Verifier } from './attest.ts';
+import type { PoolReader } from './reader.ts';
+
+const ACCOUNT_PATH = /^\/(loan|position)\/([1-9A-HJ-NP-Za-km-z]{50})$/;
 
 const MAX_BODY = 512 * 1024;
 
@@ -33,7 +36,7 @@ export function info(v: Verifier) {
     };
 }
 
-export function makeServer(v: Verifier, corsOrigin: string): Server {
+export function makeServer(v: Verifier, corsOrigin: string, reader?: PoolReader): Server {
     return createServer(async (req: IncomingMessage, res: ServerResponse) => {
         const send = (status: number, body: unknown) => {
             res.writeHead(status, {
@@ -49,6 +52,12 @@ export function makeServer(v: Verifier, corsOrigin: string): Server {
             if (req.method === 'OPTIONS') return send(204, null);
             if (req.method === 'GET' && path === '/health') return send(200, { ok: true });
             if (req.method === 'GET' && path === '/info') return send(200, info(v));
+            if (reader && req.method === 'GET') {
+                if (path === '/schema') return send(200, { schema: reader.schemaBase64() });
+                if (path === '/pool') return send(200, await reader.pool());
+                const m = ACCOUNT_PATH.exec(path);
+                if (m) return send(200, m[1] === 'loan' ? await reader.loanStatus(m[2]) : await reader.position(m[2]));
+            }
             if (req.method === 'POST' && path === '/challenge') {
                 const body = await readJson(req);
                 return send(200, issueChallenge(v, body.tier));

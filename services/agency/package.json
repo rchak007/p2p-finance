@@ -11,7 +11,9 @@
     "setup-keys": "node scripts/setup-keys.ts",
     "create-registry": "node scripts/create-registry.ts",
     "test": "node --test test/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "start": "node src/main.ts",
+    "bureau": "node scripts/bureau.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

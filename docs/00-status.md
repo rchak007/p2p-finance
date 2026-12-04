@@ -202,3 +202,16 @@ Full treatment in `docs/01-project.md`, "The hard problems".
   22 contract tests + 17 verifier tests pass; loan byte vector re-pinned (new `Loan` layout, 54 bytes).
 - Module `aa170339…29e2`, pool **`13259,0`**. Verifier `.env`: POOL_CONTRACT=13259,0, MAX_TIER=2.
 - Pool `13257,0` retired (never funded).
+
+### 2026-12-04: agency service, default keeper, website
+- `services/agency`: `/apply/start` + `/apply` (wallet signMessage proves account ownership; mock bureau in
+  `data/bureau.json`, set with `node scripts/bureau.ts set <acct> <score> <label>`: 700+ good/tier 2, 620+ fair/tier 1),
+  `/issue` (single-use token → web3id-issuer `v0/issue`), `/reports/default` (verifier-signed; checks Defaulted
+  on-chain; revokes credential via CIS-4, −200 score, collections referral in `data/collections.jsonl`). 6 tests.
+- Verifier: keeper (`KEEPER_ACCOUNT=operator1`) calls `markDefault` when a watched loan is in default; reports go to
+  the agency (`AGENCY_REPORT_URL`). Read endpoints `/pool`, `/loan/:acct`, `/position/:acct`, `/schema`. 18 tests.
+- `web/`: Vite + React + Browser Wallet. Lend (deposit/withdraw), Borrow (credit check → add credential → prove →
+  borrow), loan panel (schedule, pay overdue/next/off, mark default).
+- Run everything: `scripts/dev-up.sh` (HOST=Tailscale IP), stop: `scripts/dev-down.sh`. Logs in `logs/`.
+  Website at http://100.77.66.80:5173 from any tailnet device.
+- Borrower1 seeded at score 780 (good).

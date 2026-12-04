@@ -18,6 +18,8 @@ export type Config = {
     attestationTtlMs: number;
     watchIntervalMs: number;
     agencyReportUrl: string | null;
+    keeperAccount: string | null;
+    defaultAfterMs: number;
     corsOrigin: string;
 };
 
@@ -56,6 +58,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         attestationTtlMs: int('ATTESTATION_TTL_SECONDS', env.ATTESTATION_TTL_SECONDS, 300) * 1000,
         watchIntervalMs: int('WATCH_INTERVAL_SECONDS', env.WATCH_INTERVAL_SECONDS, 60) * 1000,
         agencyReportUrl: env.AGENCY_REPORT_URL || null,
+        keeperAccount: env.KEEPER_ACCOUNT || null,
+        defaultAfterMs: int('DEFAULT_AFTER_SECONDS', env.DEFAULT_AFTER_SECONDS, 86_400) * 1000,
         corsOrigin: env.CORS_ORIGIN ?? '*',
     };
 }

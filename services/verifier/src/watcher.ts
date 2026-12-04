@@ -1,23 +1,26 @@
 import type { Chain } from './chain.ts';
+import type { Keeper } from './keeper.ts';
+import { defaultReached } from './schedule.ts';
 import type { ContractRef, Loan } from './message.ts';
 import type { LoanRecord, RecordStore } from './records.ts';
 import type { Reporter } from './reporter.ts';
 
-export type SweepResult = { opened: number; closed: number; expired: number; reported: number; errors: number };
+export type SweepResult = { opened: number; closed: number; expired: number; marked: number; reported: number; errors: number };
 
 /**
  * One pass over the private records. For each, ask the pool for the
  * borrower's loan and act:
  * - loan with this nonce, defaulted   → report the credential, then forget it
- * - loan with this nonce, not defaulted → mark open, keep watching
+ * - loan with this nonce, not defaulted → mark open, keep watching; if a keeper is
+ *   set and the loan is in default, call markDefault (reported on the next pass)
  * - no such loan, record was open     → repaid, forget it
  * - no such loan, attestation expired → never used, forget it
  */
 export async function sweep(
-    deps: { chain: Chain; records: RecordStore; reporter: Reporter; pool: ContractRef; now: () => number },
+    deps: { chain: Chain; records: RecordStore; reporter: Reporter; pool: ContractRef; now: () => number; keeper?: Keeper },
     graceMs = 10 * 60_000,
 ): Promise<SweepResult> {
-    const r: SweepResult = { opened: 0, closed: 0, expired: 0, reported: 0, errors: 0 };
+    const r: SweepResult = { opened: 0, closed: 0, expired: 0, marked: 0, reported: 0, errors: 0 };
     for (const rec of deps.records.all()) {
         let loan: Loan | null;
         try {
@@ -39,6 +42,14 @@ export async function sweep(
             if (rec.status === 'pending') {
                 deps.records.put({ ...rec, status: 'open' });
                 r.opened++;
+            }
+            if (deps.keeper && defaultReached(loan!, deps.keeper.defaultAfterMs, deps.now())) {
+                try {
+                    await deps.keeper.markDefault(deps.pool, rec.borrower);
+                    r.marked++;
+                } catch {
+                    r.errors++;
+                }
             }
         } else if (rec.status === 'open') {
             deps.records.delete(rec.nonce);
