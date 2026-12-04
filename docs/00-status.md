@@ -180,3 +180,15 @@ Full treatment in `docs/01-project.md`, "The hard problems".
     uses Concordium's Rust `web3id-issuer`. It is built from `vendor/concordium-web3id`,
     which pins Rust 1.85.
   - Rebuild: `cargo build --release --locked -p web3id-issuer`.
+
+### 2026-12-04: lending pool live on testnet
+- Operator1 (`4762fPMt…qorG`, Test IDP Business) key in `keys/operator1.*`, verified on chain.
+- Verifier key generated: `keys/verifier.key`, public `b0dc6d67…df35`.
+- Module `b4b72ceb…ae60` deployed, pool **`13257,0`** created by `services/verifier/scripts/deploy-pool.ts`
+  (tier limits 100/500/1000 CCD, 30d, 5% late fee). Record: `contracts/p2p-lending/deployment.testnet.json`.
+  - Gotcha: web-sdk wants `{version, source}` (strip the 8-byte header of the `.v1` file) for both
+    `DeployModule` and `getEmbeddedModuleSchema` (async). Module ref = sha256 of the whole `.v1` file.
+- Verifier `.env` points at pool 13257,0 and registry 13227,0; startup `borrowMessage` check passes.
+  IdPs set to 0–5 (testnet listing omitted 2, yet Agency1/Operator1 are on IdP 2).
+- Credential issuer run: `vendor/concordium-web3id/target/release/web3id-issuer --node https://grpc.testnet.concordium.com:20000
+  --registry "<13227,0>" --wallet keys/agency1.wallet.json --issuer-key keys/agency1-issuer.json --network testnet --listen-address 127.0.0.1:8090`

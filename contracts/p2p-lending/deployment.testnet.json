@@ -1,0 +1,22 @@
+{
+  "network": "Testnet",
+  "pool": {
+    "index": 13257,
+    "subindex": 0
+  },
+  "module": "b4b72ceb9852af6e351a43cc1d7ab960a769c7b4b9906d6cf6de7e69209cae60",
+  "admin": "4762fPMtqNVCikFzgXsWNERkSQYXWqi9FvbwGnoLg2hJH6qorG",
+  "verifierPublicKey": "b0dc6d67e229006db7d409f9a1ff90ad0933e73054c9ed6a1ebd30ed705ddf35",
+  "policy": {
+    "tierLimitsCcd": [
+      100,
+      500,
+      1000
+    ],
+    "loanDuration": "30d",
+    "lateFeeBps": 500
+  },
+  "moduleBlock": null,
+  "initBlock": "639b362d3d8680e9b4739f549fb676c9a070018a7119077ec7cedeb16c14f628",
+  "createdAt": "2026-12-04T19:13:25.122Z"
+}
