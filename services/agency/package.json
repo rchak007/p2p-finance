@@ -1,0 +1,24 @@
+{
+  "name": "p2p-finance-agency",
+  "version": "0.1.0",
+  "private": true,
+  "description": "P2P Finance credit agency: scores borrowers, issues tier credentials (CIS-4) via Concordium's web3id-issuer",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "setup-keys": "node scripts/setup-keys.ts",
+    "create-registry": "node scripts/create-registry.ts",
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@concordium/web-sdk": "^12.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "5.9"
+  }
+}
