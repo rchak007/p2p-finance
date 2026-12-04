@@ -1,0 +1,12 @@
+{
+  "network": "Testnet",
+  "registry": {
+    "index": 13227,
+    "subindex": 0
+  },
+  "issuerAccount": "42q3JgovhWPA5QNbgxEAzwwQz3uajQaXP5WqgqXKmuyWvhnLBg",
+  "issuerPublicKey": "edd0ec11b0c543094bd4858b34cd8c8bbd639faf31d2ef568d9a9bf1703104e8",
+  "module": "9630530e200d01cbf15890eb322e513755df1ba88bc5efac1cbead8002d24857",
+  "block": "cb81fd5957a9ef320c7e14cd47f511820e90e4bc5f1b1116e76413296506cad2",
+  "createdAt": "2026-12-04T02:19:09.234Z"
+}

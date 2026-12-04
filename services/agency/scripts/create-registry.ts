@@ -67,7 +67,7 @@ const result = {
     issuerAccount: agency.address.address,
     issuerPublicKey: issuer.verifyKey,
     module: CREDENTIAL_REGISTRY_MODULE,
-    transaction: outcome.blockHash.toString(),
+    block: outcome.blockHash.toString(),
     createdAt: new Date().toISOString(),
 };
 writeFileSync(OUT, JSON.stringify(result, null, 2) + '\n');

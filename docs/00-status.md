@@ -162,3 +162,21 @@ Full treatment in `docs/01-project.md`, "The hard problems".
   - 17 tests. Run `cd services/verifier && npm test && npm run typecheck`.
   - Open: who calls `markDefault`? Right now it's anyone (a lender, the operator);
     the verifier holds no CCD account.
+
+- **4 Dec 2026: tier credential registry live on testnet at `13227,0`.**
+  - Agency1 (`42q3Jgov…vhnLBg`, Test IDP Business = identity provider **2**) is the
+    issuer.
+  - The registry is an instance of Concordium's deployed credential-registry module
+    `9630530e…` (nothing compiled).
+  - The schema and metadata are served from `credentials/` through GitHub raw URLs,
+    with no hash, so they can be edited later.
+  - The issuer key that signs credential commitments is separate from the account key.
+  - Address and keys:
+    - address in `services/agency/registry.json`
+    - account keys in `keys/agency1.{key,address,wallet.json}`
+    - issuer key in `keys/agency1-issuer.json`
+    - all git-ignored
+  - The TypeScript SDK cannot sign Web3 ID credentials (holder side only), so the agency
+    uses Concordium's Rust `web3id-issuer`. It is built from `vendor/concordium-web3id`,
+    which pins Rust 1.85.
+  - Rebuild: `cargo build --release --locked -p web3id-issuer`.
