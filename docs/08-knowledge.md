@@ -1,12 +1,19 @@
 # Knowledge guide: how P2P Finance works
 
 A plain-language guide to the concepts behind this project, collected from our
-working sessions. Start with part 1 for the overview, then read any part on its own.
-New questions and answers get added at the end.
+working sessions. Each part starts with the question as it was asked, followed by
+the answer. Start with part 1 for the overview, then read any part on its own. New
+questions and answers get added at the end.
 
 ---
 
 ## 1. What we built, step by step
+
+**Question:**
+> but first lets start at high level give me 10-15 1 liners for what we did from the
+> beginning and i will ask questions.
+
+**Answer:**
 
 1. **Designed the idea:** peer-to-peer lending where the borrower's verified identity
    and credit tier take the place of collateral, and lenders stay anonymous.
@@ -50,12 +57,19 @@ New questions and answers get added at the end.
 
 ## 2. Identity on Concordium vs. KYC in a centralized system
 
-**Question:** In a centralized system, like a brokerage, I do KYC, attach my license,
-and they approve my account. Is Concordium the same: someone verifies me and then
-Concordium gives me an ID saying I have an identity?
+**Question:**
+> So tell me something, in a normal centralized systems, like for example, I do some
+> KYC, some brokerage, I attach my license or whatever, and then they approve me to
+> create an account. So this part of it is similar with Concordium too. It's just
+> that we verify. So then Concordium gives an ID to say you have an identity. Is that
+> right way to think? And just like in centralized systems, somebody is verifying my
+> KYC and saying I am a person. Here, Concordium also have they chose some provider
+> who does it, right? Similar to that.
 
-**Answer:** Yes, that's the right way to think about it, with one correction and a
-few important differences.
+**Answer:**
+
+Yes, that's the right way to think about it, with one correction and a few important
+differences.
 
 **The correction: Concordium doesn't verify you itself.** Just like a broker hires a
 KYC company, Concordium approves third-party **identity providers**: licensed
@@ -99,38 +113,109 @@ something a centralized system would get from Equifax.
 
 ## 3. Does depositing verify the lender's identity?
 
-**Question:** If a lender clicks Deposit, does that verify their identity?
+**Question:**
+> YES!! was able to connect. i am lender now and see both tabs.
+> So how do i know my app will verify identity??
+> if i click deposit wil it verify my identify as lender? ths is just concordium id
+> verification
 
-**Answer:** On Concordium, **every account is created from a verified identity**.
-When Lender1 was made in the wallet, an identity provider checked the ID first, and
-the account is tied to that identity on-chain. An account can't exist without one.
-The pool also only takes deposits from accounts (it rejects deposits from other
-smart contracts), so whoever deposits always has a Concordium ID behind them.
+**Answer:**
 
-So the lender rule, "only needs an identity", is already enforced by Concordium
-itself, without the pool seeing any personal details. That's also why lenders stay
-anonymous: the pool sees only an account address.
+No, Deposit doesn't run a separate identity check, and as the rules stand it doesn't
+need to. On Concordium, **every account is created from a verified identity**. When
+Lender1 was made in the wallet, an identity provider checked the ID first, and the
+account is tied to that identity on-chain. An account can't exist without one. The
+pool also only takes deposits from accounts (it rejects deposits from other smart
+contracts), so whoever deposits always has a Concordium ID behind them.
 
-We still added an explicit **"Verify identity (18+)"** step on the Lend tab
-(step 11 above). The wallet produces a zero-knowledge proof that a verified person
-aged 18 or over is behind the account; the verifier checks it; then Deposit unlocks.
-It reveals nothing else. Note: this check runs on the website and verifier, not
-inside the contract, which is acceptable because every account already has an
-identity.
+So the lender rule, "only needs an identity", is enforced by Concordium itself: the
+pool doesn't need to see any personal details. That's also why lenders stay
+anonymous. The pool sees only an account address, never a name.
 
-Borrowers prove more: "credit tier ≥ N" and "18+", together, in one zero-knowledge
-proof.
+**Borrowers are different.** On the Borrow tab, the wallet has to prove more: "my
+credit tier is good or fair" and "I'm over 18". It does this with a zero-knowledge
+proof, which shows those facts without revealing anything else.
+
+**Follow-up:**
+> Yes can you add that identity step too !! i like the quick "prove you're 18+" check
+
+**Answer:** Added. The Lend tab now shows a **"Verify identity (18+)"** box, and
+Deposit stays greyed out until it's done. The wallet produces a zero-knowledge proof
+that a verified person aged 18 or over is behind the account, the verifier checks
+it, and the card shows a green "Identity verified · 18+" badge. Only "yes, 18+" is
+shared, never a name or birth date. Withdraw always works without it. Note for the
+demo: the check runs on the website and verifier, not inside the pool contract, so
+someone could still deposit by calling the pool directly. That's acceptable because
+every Concordium account already has a verified identity behind it.
 
 ---
 
-## 4. The pool is code; why is the verifier an agent?
+## 4. Are we using Concordium's verified-agent features?
 
-**Question:** The credit agency obviously needs to be an agent: it does KYC and
-credit checks offline. But the pool operator is just the smart contract, code that
-controls the pool. Why did we register it as an agent?
+**Question** (looking at Concordium's page "Why AI Agents Need Verified Identity":
+"Agents Can Act, but Counterparties Need Assurance", "Trust Checks without Exposing
+Personal Data", "Agent Identity Needs an Accountable Human Behind It"):
+> Oh man - i forgot this totally. Are we using any of this functionality ??
 
-**Answer:** We didn't register the contract. Agent #1756 is a separate program that
-runs on the Pi next to it.
+**Answer** (at the time, before steps 12–14 were built):
+
+Partly, and it was the most important gap left. Against the three cards:
+
+1. **"Trust checks without exposing personal data": yes, this is the core of our
+   app.** Borrowers prove "credit tier ≥ N" and "18+" with zero-knowledge proofs,
+   lenders prove 18+ the same way, and no names, scores or birth dates go on-chain.
+2. **"Every agent traces back to an accountable human or entity": half done.** The
+   credit agency (Agency1) and the verifier (Operator1) already acted from accounts
+   with a verified Concordium ID, but neither was registered in Concordium's Agent
+   Registry (CIS-8004), so neither had the "Verified by Concordium" badge.
+3. **"Agents act, counterparties need assurance" (x402 payments): not started.**
+
+The plan was: (1) register both services as agents with public Agent Cards, (2) show
+a "Who you're dealing with" panel on the website that checks the badges live and
+refuses to contact an agent that fails, (3) x402 payments as a stretch goal.
+
+**Follow-up:**
+> so if we do 1 and 2 are we addressing this functionality -
+> Why AI Agents Need Verified Identity
+> AI agents already move money; they just can't prove who's accountable behind them.
+
+and
+
+> Which steps are taken care by the 1 and 2 you are building??
+
+(looking at Concordium's "Verified Agents" menu: Agent Registry, Agent Identity &
+Trust, Agent-to-Agent Settlement)
+
+**Answer:** Yes. Our agents act on money (approving loans, marking defaults), and
+after 1 and 2 they prove who is accountable behind them.
+
+| Concordium item | Covered by 1 and 2? |
+|---|---|
+| **Agent Registry**: register and verify agents on-chain | ✅ Both registered (#1755, #1756); the website verifies them live |
+| **Agent Identity & Trust**: a verified human or enterprise behind every agent | ✅ Each owner has a business-verified Concordium ID, shown in the panel |
+| "Counterparties need assurance" | ✅ Borrowers and lenders see the check before they sign anything, and the site enforces it |
+| "Trust checks without exposing personal data" | ✅ Already done: zero-knowledge tier and 18+ proofs |
+| **Agent-to-Agent Settlement**: payments between agents | ❌ Not by 1 and 2. That's x402, done later (part 7) |
+
+One honest point for the write-up: our agents are automated services, not chat-style
+AI. That fits the registry's definition of an agent.
+
+---
+
+## 5. The pool is code; why is the verifier an agent?
+
+**Question:**
+> Also i have fundamental question. It makes sense that Agency1 is needed as they
+> are the ones doing KYC and credit checks offline and give the Burrower a score.
+> But when it comes to pool operator thats just truly smart contract or code that
+> controls the pool right? i know we registered it as agent because agent can be
+> just code? can you clarify our decision for this.
+
+**Answer:**
+
+You're right that the pool itself is just a smart contract, and **we didn't register
+the contract as an agent.** Agent #1756 is a separate program that runs on the Pi
+next to it.
 
 | Piece | What it is | Who has to be trusted |
 |---|---|---|
@@ -159,71 +244,141 @@ verifier key and the lending limits, so the same accountable company sits behind
 those powers too.
 
 **In short:** the contract is trusted because its code is public. The two agents are
-trusted because a verified company is answerable for them.
+trusted because a verified company is answerable for them. That split, "code you can
+check" plus "agents with a verified owner", is a clean story for the judges.
 
 ---
 
-## 5. The business model: the platform is the bank, the agency is the bureau
+## 6. The business model: the platform is the bank, the agency is the bureau
+
+**Question:**
+> Credit agency only delivers the credit score!! So tomorrow when we actually take it
+> to production. It will serve same thing. They just give the credit score and they
+> dont get into other lending decisions.
+> the pool verifier in our case is the company that actually sets up the platform for
+> lenders and borrowers to come and do their lending and borrowing. But tomorrow if
+> borrower runs away then the pool verifier can go aftert the borrower and do
+> colleciton agency stuff. Not only that they set the parameters of Loan terms of
+> interests, whether loan is for what period, penaltis etc... SO that way borrower
+> and lenders are just customers for lending pool to get their loan and get their
+> interest payment .. in that sense pool verifier we can say is like the Bank but
+> with lenders and borrowers bohth are customers. normally bank lends money themselves
+> iun this case it just lends platofrm and gurantees for everything to work for
+> lenders to securely lend knowing borrowers cant just run away.
+
+**Answer:**
+
+That's a clear business model. **P2P Finance, the company running the pool, is the
+bank.** It sets the loan terms, runs the platform, approves loans through its
+verifier, and does collections. Lenders and borrowers are both its customers. The
+credit agency is like Equifax: it gives a score and stays out of lending decisions.
+Unlike a bank, the platform doesn't lend its own money; it connects lenders' money to
+verified borrowers.
 
 | Party | Role | Comparable to |
 |---|---|---|
 | **P2P Finance** (platform operator, runs the pool verifier #1756) | Sets the loan terms, runs the platform, approves loans through its verifier, chases defaults | A bank, except it lends its customers' money, not its own |
-| **P2P Credit Agency** (#1755) | Scores borrowers and issues the tier credential. Nothing else | A credit bureau (like Equifax) |
+| **P2P Credit Agency** (#1755) | Scores borrowers and issues the tier credential. Nothing else | A credit bureau |
 | **Lenders** | Customers who earn the interest | Depositors |
 | **Borrowers** | Customers who get loans against their identity and credit tier | Borrowers |
 | **Lending pool** (contract `13259,0`) | Holds the money and enforces the terms | The vault and the rulebook |
 
-Key points:
-- **Terms are fixed per pool.** Interest, length and schedule are set when a pool is
-  created and cannot change under a borrower. New terms mean a new pool. Only the
-  borrowing limits and the verifier key can be updated, by the platform as admin.
-- **Collections (production plan).** The platform never learns who its borrowers
-  are. On a default, and only then, the agency, which knows the borrower from the
-  credit check, gives the platform the borrower's identity for collection. Borrowers
-  agree to this in the loan terms. Concordium's legal identity disclosure (part 2) is
-  the backstop.
-- **Protecting lenders (production plan).** Today a default is carried by the
-  lenders. In production a **reserve fund or insurance**, financed from a slice of
-  the interest, covers defaults first.
-- **The one design rule:** the agency stays out of the loan flow. It never sees
-  repayments. The only disclosed exception is a loan marked Defaulted on-chain.
+Three things needed settling:
+
+1. **Collections should move from the agency to the platform, but the platform has
+   to learn who the borrower is.** The platform never learns who borrowers are;
+   that's the privacy promise. To chase someone it needs their identity, and only in
+   that one case. Two honest ways: **(a)** the agency, which already knows the
+   borrower from the credit check, hands the identity over on default, and the
+   borrower agrees to this up front in the loan terms; or **(b)** Concordium's legal
+   disclosure process (identity provider plus anonymity revokers, part 2). Recommended:
+   (a) as the working mechanism, (b) as the legal backstop.
+2. **Be careful with the word "guarantee".** Today, if a borrower defaults, the
+   lenders carry the loss. What the platform really gives lenders is: every borrower
+   is a verified real person, defaulting damages their credit, and the platform
+   chases the debt. That's a strong deterrent plus recovery, not a guarantee. For a
+   real guarantee, the platform keeps a **reserve fund**, for example a slice of each
+   loan's interest set aside to cover defaults.
+3. **Who sets the terms is already the platform.** It decides interest, length,
+   payment schedule and limits. In our contract, only the borrowing limits (and the
+   verifier key) can be changed after launch. Interest, length and schedule are fixed
+   for the life of a pool, and new terms mean a new pool. That's a selling point:
+   borrowers know the terms can't change under them.
+
+**Follow-up:**
+> lets say we keep some reserve fund or insurance.
+> lets not make too many coding changes for now.
+> So i want to meet the hackathon deadline and later develop this app further.
+
+**Answer:** Done with documentation only, no code. The README now has a "Who does
+what: the platform is the bank, the agency is the bureau" section, describing
+production collections by the platform (agency hands over identity on default only)
+and a reserve fund or insurance financed from interest. It's honest about today: on
+testnet, defaults are carried by lenders and the agency records the collections
+referral. The roadmap lists, in order: reserve fund, collections by the platform,
+x402 (since built), stablecoin loans, repayment credentials, mainnet.
 
 ---
 
-## 6. Agent-to-agent settlement and x402
+## 7. Agent-to-agent settlement and x402
 
-**What it means:** software agents **paying each other automatically** for services,
-with no human approving each payment.
+**Question:**
+> one last thing i still have - Agent-to-Agent Settlement
+> What does this mean? and i think we have not encorportated this yet???
 
-**x402** is the standard protocol for this, named after the HTTP status code
+**Answer:**
+
+Right, it wasn't built yet. "Agent-to-Agent Settlement" means software agents
+**paying each other automatically** for services, with no human approving each
+payment. The typical flow is called **x402**, after the HTTP status code
 `402 Payment Required`:
-1. Agent A asks Agent B for a service.
-2. B replies "402: pay 5 CCD to this address".
-3. A signs the payment.
-4. A **facilitator** checks it, pays the network fee, and submits it on-chain.
-5. Once the payment is final, B delivers the result.
+1. Agent A asks Agent B for a service, such as a credit check.
+2. B replies "payment required: 5 CCD to this address".
+3. A pays on-chain by itself.
+4. B checks the payment and delivers the result.
 
-**Status on Concordium:** x402 is live (official package `@x402/concordium`, merged
-into the x402 Foundation's repository in June 2026). **Protocol-Level Locks**, which
-would hold funds until the other side delivers, are "coming soon" and not released.
+In our app, the natural pairing is: **the Pool Verifier (#1756), i.e. the platform,
+pays the Credit Agency (#1755) a small fee for each credit check.** Banks pay bureaus
+per credit report, and the borrower pays nothing.
 
-**How we use it:** the **platform (Pool Verifier #1756) pays the Credit Agency
-(#1755) 5 CCD for every credit check**, the way a bank pays a bureau per report. The
-borrower pays nothing.
+**Follow-up:**
+> so you are saying the x402 protocol is not ready to use yet - from their docs you
+> dont see this implemented??
 
-- The verifier checks the payment goes to the agency's owner account (Agency1) and
-  is no more than 5 CCD before paying.
-- **Facilitator1**, a third account, pays the network fee (about 6.8 CCD on
-  testnet). x402 on Concordium requires the fee payer to be neither the payer nor
-  the receiver.
-- The agency only takes the payment if the check succeeds, so the platform never
-  pays for an error.
-- The website shows "The platform paid the Credit Agency 5 CCD for this check" with
-  a link to the transaction.
-- First payment on testnet:
-  `6fe45e46ae1468d302b88355838a9c636f6c39fa716c1b5a3ee4c5971858d553`.
+**Answer:** That earlier impression was wrong. After checking Concordium's
+announcement and npm: **x402 is ready on Concordium.** The official package
+`@x402/concordium` was merged into the x402 Foundation's repository in June 2026,
+includes client, server and facilitator code, supports paying in CCD on testnet, and
+works with our SDK version. What is **not** ready is **Protocol-Level Locks**, which
+would hold money until the other side delivers; Concordium lists them as "coming
+soon".
 
-**Concordium's "Verified Agents" menu, and where we stand:**
+**Follow-up:**
+> please build x402 credit check payment - we can do just 5 ccd as payment for now.
+> please confirm you think this is possible.
+
+**Answer:** Confirmed and built. How it works when a borrower clicks "Check my
+credit":
+1. The borrower signs the message in their wallet.
+2. The website hands the signed request to the Pool Verifier (#1756).
+3. The verifier asks the Credit Agency (#1755), which answers "402: pay 5 CCD".
+4. The verifier checks the payment goes to Agency1 and is no more than 5 CCD, then
+   signs the payment from Operator1.
+5. **Facilitator1**, a separate account, checks the payment, pays the network fee,
+   and submits it. x402 on Concordium requires the fee payer to be neither the payer
+   nor the receiver, which is why a third account was needed (created under the
+   business identity).
+6. Once the payment is final (about 7 seconds), the agency returns the decision.
+7. The website shows "The platform paid the Credit Agency 5 CCD for this check" with
+   a link to the transaction.
+
+If the check itself fails, for example a bad signature, the payment is never
+submitted, so the platform doesn't pay for errors. The network fee is about 6.8 CCD
+per payment on testnet, paid by Facilitator1 (accepted: "yes 6.8+ 5 also is ok").
+First payment on testnet:
+`6fe45e46ae1468d302b88355838a9c636f6c39fa716c1b5a3ee4c5971858d553`.
+
+**Where we stand on Concordium's "Verified Agents" menu:**
 
 | Concordium item | Status |
 |---|---|
@@ -233,7 +388,7 @@ borrower pays nothing.
 
 ---
 
-## 7. Accounts used in the demo
+## 8. Accounts used in the demo
 
 | Account | Role |
 |---|---|
