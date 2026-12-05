@@ -612,7 +612,7 @@ but not **everything** on the chain is an account:
 | Thing on the chain | Has a verified identity? | Notes |
 |---|---|---|
 | **Accounts** (Lender1, Borrower1, Operator1…) | ✅ Yes, always | No account can be created without an identity credential. Business accounts (like Agency1) are verified as companies |
-| **Smart contracts** (our pool `13259,0`, the credential registry, the Agent Registry) | ❌ No identity of their own | A contract is code. It was **deployed by an account** that has an identity, but the contract itself doesn't. Contracts can also call other contracts |
+| **Smart contracts** (our pool `13259,0`, the credential registry, the Agent Registry) | Indirectly | A contract is code with no identity credential of its own, but it was **created by an account** that has one, and that creator is recorded on-chain (see the follow-up below) |
 | **Web3 ID credentials** (our credit tier credential) | ❌ Not an identity | Anyone can set up an issuer. A credential is only as trustworthy as whoever issued it, which is why our agency carries a badge |
 | **Agent NFTs** (agents #1755, #1756) | Indirectly | The agent is a token, and its **owner** is an identity-verified account |
 
@@ -634,6 +634,41 @@ it with an `OnlyAccount` error.
 > Every **account** on Concordium is tied to a verified identity. **Smart contracts
 > and credentials** aren't identities themselves, but every contract was deployed by
 > an identity-backed account, and every credential's value depends on who issued it.
+
+**Follow-up:**
+> Doesn't a smart contract also have identity because it's deployed by an account and
+> that account has an identity? So of course in my case there's business identity,
+> but bottom line is, isn't that true then that a smart contract also cannot, I mean,
+> it's indirectly has an identity.
+
+**Answer:** Yes, that's right. A smart contract has an identity **indirectly**,
+exactly like the agent NFTs:
+- A contract has no identity credential **of its own**.
+- But every contract was created by an account, and **that creator is recorded
+  on-chain publicly** as the contract's owner. Our pool `13259,0` was created by
+  **Operator1**, a business-verified account. So you can always trace a contract back
+  to an accountable identity.
+
+**There's even a second link.** Every action on Concordium starts with a transaction
+from an account. Even when one contract calls another, the chain records which
+account started the whole chain of calls, and a contract can read it. So there's
+always an identity-backed account both **behind the contract** (its creator) and **at
+the start of every action** (whoever triggered it).
+
+**So why does our pool still reject deposits from other contracts?** Because of **who
+ends up owning the deposit.** If a contract deposited, the pool shares would belong to
+that **contract**, not a person. That contract could be a shared vault pooling money
+from many anonymous people, and the pool could no longer say "this position belongs to
+one identity-verified person". Requiring a direct account keeps every lender position
+and every loan tied to **one person's** identity. That matters most for loans, since a
+debt must trace to the individual who owes it.
+
+| | Direct identity | Indirect identity |
+|---|---|---|
+| Account | ✅ Its own credential | n/a |
+| Smart contract | ❌ No credential of its own | ✅ Through the account that created it, plus the account that triggered each action |
+| Agent NFT | ❌ | ✅ Through its owner account |
+| Web3 ID credential | ❌ | Only as trustworthy as its issuer |
 
 More technical detail (what an identity object contains, the identity providers,
 Privacy Guardians): [`02-identity.md`](02-identity.md).
