@@ -675,7 +675,55 @@ Privacy Guardians): [`02-identity.md`](02-identity.md).
 
 ---
 
-## 9. Accounts used in the demo
+## 9. Does identity make Concordium safe from bad actors?
+
+**Question:**
+> So to some degree, everything on Concordium, you cannot have anything malicious,
+> because eventually if there's a legal order, you can always get back to the actor
+> who did something malicious, because everything starts with an identity. Is that
+> correct way to tell?
+
+**Answer:**
+
+Partly. The accurate version is: **"Concordium makes accountability possible, not
+wrongdoing impossible."**
+
+**What's true:** every action on Concordium starts from an account, and every account
+traces back to a verified identity. So if someone does something malicious,
+investigators with a legal order can follow the trail to a real person. That's a
+strong **deterrent**: bad actors can't hide behind anonymous wallets the way they can
+on most blockchains.
+
+**What's not true, and why:**
+
+| Limit | What it means |
+|---|---|
+| **It doesn't prevent anything** | The chain doesn't stop someone deploying a scam contract or exploiting a bug. Identity helps **after** the fact: find the person, take legal action |
+| **Stolen keys point to the victim** | If a thief steals your keys and misuses your account, the trail leads to **you**, not the thief. Investigators then have to work out what happened |
+| **Lent, sold or fake identities** | Someone could pay a real person to open accounts for them, or fool a provider with fake documents. The trail then leads to the frontman, not the real actor |
+| **Disclosure is slow and expensive on purpose** | It needs court orders in two jurisdictions (the provider's and the Privacy Guardians') and several Privacy Guardians cooperating. It's meant for serious crime, not small disputes, such as a defaulted 100 CCD loan |
+| **Money can leave Concordium** | Once funds move to another blockchain through a bridge, the identity trail stops at the bridge |
+| **Testnet is fake** | Test IDP identities are made up, so none of this applies on testnet |
+
+**How this applies to our project:**
+- **The deterrent works in our favour.** A borrower knows their loan is tied to their
+  real identity, which is a big reason people repay. That's the core idea of
+  "identity instead of collateral".
+- **But we don't rely on the legal route for everyday defaults.** It's too heavy for
+  small loans. Our working mechanism is the credit agency: a default lowers the score
+  and revokes the credential, so that person can't borrow again. In production, the
+  agency also hands over the identity for collection, with the borrower's consent in
+  the loan terms (part 6). The legal route is the backstop for serious cases.
+
+**The accurate way to say it:**
+
+> On Concordium, every action traces back to a verified identity, so wrongdoers **can
+> be held accountable** through a legal process. That deters bad behaviour, but it
+> doesn't prevent it, and the trail can be muddied by stolen keys or frontmen.
+
+---
+
+## 10. Accounts used in the demo
 
 | Account | Role |
 |---|---|
