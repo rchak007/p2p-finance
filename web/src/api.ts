@@ -72,9 +72,12 @@ export const reads = {
 
 // ---- credit agency ----
 
-export type ApplyResult =
+export type X402Payment = { protocol: 'x402'; amountMicroCcd: string; transaction: string; payer: string; payTo: string };
+
+export type ApplyResult = (
     | { approved: true; band: 'good' | 'fair'; tier: number; issueToken: string; expiresAt: string }
-    | { approved: false; band: string; reason: string };
+    | { approved: false; band: string; reason: string }
+) & { payment?: X402Payment };
 
 export const agency = {
     start: (account: string) => call<{ requestId: string; message: string }>(CONFIG.agencyUrl, '/apply/start', { account }),
@@ -100,6 +103,9 @@ export type Attested = {
 export const verifier = {
     challenge: (tier: number) => call<Challenge>(CONFIG.verifierUrl, '/challenge', { tier }),
     attest: (challenge: string, presentation: string) => call<Attested>(CONFIG.verifierUrl, '/attest', { challenge, presentation }),
+    /** The platform buys the credit check from the agency over x402 (5 CCD); the borrower pays nothing. */
+    creditCheck: (requestId: string, account: string, signature: unknown) =>
+        call<ApplyResult>(CONFIG.verifierUrl, '/credit-check', { requestId, account, signature }),
     lenderChallenge: () => call<Omit<Challenge, 'tier'>>(CONFIG.verifierUrl, '/lender/challenge', {}),
     lenderVerify: (challenge: string, presentation: string) =>
         call<{ verified: true; account: string; minAge: number; verifiedAt: string }>(CONFIG.verifierUrl, '/lender/verify', {

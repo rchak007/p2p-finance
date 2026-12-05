@@ -18,6 +18,8 @@ start issuer . vendor/concordium-web3id/target/release/web3id-issuer \
     --node https://grpc.testnet.concordium.com:20000 --registry "<13227,0>" \
     --wallet keys/agency1.wallet.json --issuer-key keys/agency1-issuer.json \
     --network testnet --listen-address 127.0.0.1:8090
+start facilitator services/agency node src/facilitator-main.ts
+sleep 2
 start agency services/agency node src/main.ts
 start verifier services/verifier node src/main.ts
 start web web env VITE_VERIFIER_URL="http://$HOST:8787" VITE_AGENCY_URL="http://$HOST:8788" npx vite --host

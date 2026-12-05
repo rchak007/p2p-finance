@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { HttpError, attest, issueChallenge, issueLenderChallenge, verifyLender, type Verifier } from './attest.ts';
+import type { CreditCheckBuyer } from './creditcheck.ts';
 import type { PoolReader } from './reader.ts';
 
 const ACCOUNT_PATH = /^\/(loan|position)\/([1-9A-HJ-NP-Za-km-z]{50})$/;
@@ -37,7 +38,7 @@ export function info(v: Verifier) {
     };
 }
 
-export function makeServer(v: Verifier, corsOrigin: string, reader?: PoolReader, agentCardFile?: string): Server {
+export function makeServer(v: Verifier, corsOrigin: string, reader?: PoolReader, agentCardFile?: string, buyer?: CreditCheckBuyer): Server {
     return createServer(async (req: IncomingMessage, res: ServerResponse) => {
         const send = (status: number, body: unknown) => {
             res.writeHead(status, {
@@ -68,6 +69,10 @@ export function makeServer(v: Verifier, corsOrigin: string, reader?: PoolReader,
             if (req.method === 'POST' && path === '/challenge') {
                 const body = await readJson(req);
                 return send(200, issueChallenge(v, body.tier));
+            }
+            if (req.method === 'POST' && path === '/credit-check' && buyer) {
+                // The platform pays the agency for this check over x402; the borrower pays nothing.
+                return send(200, await buyer.check(await readJson(req)));
             }
             if (req.method === 'POST' && path === '/lender/challenge') return send(200, issueLenderChallenge(v));
             if (req.method === 'POST' && path === '/lender/verify') {

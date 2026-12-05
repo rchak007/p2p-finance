@@ -1,8 +1,8 @@
 {
   "name": "P2P Credit Agency",
-  "description": "Credit agency for P2P Finance on Concordium. Checks a borrower's credit file after they prove account ownership, and issues a Web3 ID credential carrying only a tier band (good or fair), never the raw score. It does not see or follow loans; the only exception is a loan marked Defaulted on-chain, which it acts on (revoke credential, credit mark, collections).",
+  "description": "Credit agency for P2P Finance on Concordium. Checks a borrower's credit file after they prove account ownership, and issues a Web3 ID credential carrying only a tier band (good or fair), never the raw score. Credit checks are paid per request over x402: 5 CCD, normally by the lending platform (agent 1756), never by the borrower. It does not see or follow loans; the only exception is a loan marked Defaulted on-chain, which it acts on (revoke credential, credit mark, collections).",
   "url": "https://raspberrypi2.tailb9c5c8.ts.net/agency/agent-card.json",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "defaultInputModes": [
     "text/markdown",
     "application/json"
@@ -17,11 +17,12 @@
   "skills": [
     {
       "id": "credit-check",
-      "name": "Credit check",
-      "description": "Signed-message account proof in, approve or decline out, with a tier band.",
+      "name": "Credit check (x402, 5 CCD)",
+      "description": "POST /apply with a signed account-ownership message. Answers 402 Payment Required (x402 v2, scheme exact, Concordium testnet, 5 CCD to the owner account); with payment, approve or decline with a tier band.",
       "tags": [
         "credit",
-        "identity"
+        "identity",
+        "x402"
       ]
     },
     {
@@ -63,6 +64,8 @@
           "services": {
             "api": "https://raspberrypi2.tailb9c5c8.ts.net/agency",
             "info": "https://raspberrypi2.tailb9c5c8.ts.net/agency/info",
+            "creditCheck": "https://raspberrypi2.tailb9c5c8.ts.net/agency/apply",
+            "x402Price": "5 CCD",
             "credentialRegistry": "13227,0"
           },
           "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",

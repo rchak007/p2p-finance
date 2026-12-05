@@ -5,6 +5,7 @@ import { ChallengeStore } from './challenges.ts';
 import { loadConfig } from './config.ts';
 import { RecordStore } from './records.ts';
 import { FileReporter, HttpReporter } from './reporter.ts';
+import { CreditCheckBuyer } from './creditcheck.ts';
 import { makeServer } from './server.ts';
 import { loadSigner } from './signer.ts';
 import { sweep } from './watcher.ts';
@@ -56,6 +57,10 @@ setInterval(async () => {
     }
 }, config.watchIntervalMs);
 
-makeServer(verifier, config.corsOrigin, await GrpcPoolReader.create(chain.client, config.pool), new URL('../../agent-cards/verifier.json', import.meta.url).pathname).listen(config.port, () => {
+const buyer = config.agencyUrl
+    ? new CreditCheckBuyer({ agencyUrl: config.agencyUrl, payerAccount: config.creditCheckPayer, payTo: config.agencyPayTo, maxPriceMicro: config.creditCheckMaxMicro })
+    : undefined;
+console.log(buyer ? `x402: buys credit checks from ${config.agencyUrl} as ${buyer.payer}` : 'x402 credit checks off (no AGENCY_URL)');
+makeServer(verifier, config.corsOrigin, await GrpcPoolReader.create(chain.client, config.pool), new URL('../../agent-cards/verifier.json', import.meta.url).pathname, buyer).listen(config.port, () => {
     console.log(`verifier listening on :${config.port}, key ${signer.publicKeyHex}`);
 });

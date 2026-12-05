@@ -231,3 +231,14 @@ Full treatment in `docs/01-project.md`, "The hard problems".
 - Web: "Who you're dealing with" panel (`web/src/agents.ts`): Concordium badge verdict + own card hash + pinned owner
   + owner's IdP via gRPC-web. `requireAgent()` gates credit check, credential add, lender proof and borrow proof.
 - `dev-up.sh` now records the service's own pid (exec), so `dev-down.sh` stops the right process.
+
+### 2026-12-05: x402 credit-check payments (agent-to-agent settlement)
+- `@x402/core` + `@x402/concordium` 2.33.0 (pinned; same web-sdk 12.1.0). Testnet is protocol 10 (sponsored txs).
+- Facilitator: `services/agency/src/facilitator-main.ts`, 127.0.0.1:8791, account Facilitator1 (keys/facilitator1.*).
+  The scheme requires the sponsor to be neither payer nor payee, hence a third account.
+- Agency: `/apply` answers 402 (5 CCD to Agency1) when `FACILITATOR_URL` is set; verify → run check → settle; no
+  settle if the check errors. Verifier: `POST /credit-check` (`AGENCY_URL`, payer `CREDIT_CHECK_PAYER=operator1`,
+  pinned payee Agency1, spend cap 5 CCD). Website step 1 goes through the verifier and shows the payment link.
+- Smoke test: `node services/agency/scripts/x402-smoke.ts facilitator1` (declined "no_file", still paid). First
+  settlement `6fe45e46…d553`, 7.4 s. Sponsor fee about 6.8 CCD per payment on testnet.
+- Agency Agent Card v1.1.0 advertises the x402 price; re-pinned (`set-uri`), badge valid.

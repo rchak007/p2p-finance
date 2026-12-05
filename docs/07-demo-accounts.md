@@ -11,6 +11,7 @@ their Browser Wallets.
 | Borrower3 (poor credit, no credential, no loan) | _not created yet_ | | no |
 | Lender1 | `39jp8q7Fy9fPMtGkKmK89CHZNC2mVxC3UczMcChNbfiRkPqXAW` | 0, Test IDP (Personal) | no |
 | Agency1 (credit agency, credential issuer) | `42q3JgovhWPA5QNbgxEAzwwQz3uajQaXP5WqgqXKmuyWvhnLBg` | 2, Test IDP (Business) | yes |
+| Facilitator1 (x402 facilitator, pays network fees as sponsor) | `3UqcfraAU9NeZg4XfSHW8dnQ1yAPckRiYMD32ViTuzhyd3itU6` | 2, Test IDP (Business) | yes |
 | Operator1 (pool admin) | `4762fPMtqNVCikFzgXsWNERkSQYXWqi9FvbwGnoLg2hJH6qorG` | 2, Test IDP (Business) | yes |
 
 ## Contracts

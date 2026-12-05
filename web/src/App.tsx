@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { reads, verifier, type ApplyResult, type LoanStatus, type PoolView, type Position } from './api';
+import { reads, verifier, type ApplyResult, type X402Payment, type LoanStatus, type PoolView, type Position } from './api';
 import { AgentsCard } from './AgentsCard';
 import { requireAgent } from './agents';
 import { CONFIG } from './config';
@@ -326,7 +326,10 @@ function Borrow({ account, pool, onChange, tick }: { account: string; pool: Pool
             <ol className="steps">
                 <li className={saved || decision ? 'done' : 'current'}>
                     <h3>1. Credit check</h3>
-                    <p>The P2P Credit Agency checks your credit file. You sign a message to prove this account is yours.</p>
+                    <p>
+                        The P2P Credit Agency checks your credit file. You sign a message to prove this account is yours. The
+                        platform pays the agency for the check; you pay nothing.
+                    </p>
                     {decision && !decision.approved && (
                         <p className="status error">
                             Declined. {decision.reason}
@@ -337,12 +340,13 @@ function Borrow({ account, pool, onChange, tick }: { account: string; pool: Pool
                             Approved: {saved?.band ?? (decision as { band: string }).band} credit, up to {limit ? ccd(limit, 0) : '…'}.
                         </p>
                     )}
+                    {decision?.payment && <PaymentNote p={decision.payment} />}
                     {!saved && (
                         <button
                             className="primary"
                             disabled={!!busy}
                             onClick={() =>
-                                run('Waiting for your signature, then the agency', async () => {
+                                run('Waiting for your signature, then the platform pays the agency for your check', async () => {
                                     const d = await checkCredit(account);
                                     setDecision(d);
                                 })
@@ -509,5 +513,17 @@ function LoanPanel({ account, loan, onChange }: { account: string; loan: LoanSta
             </div>
             <Status busy={busy} error={error} note={note} />
         </Card>
+    );
+}
+
+function PaymentNote({ p }: { p: X402Payment }) {
+    return (
+        <p className="x402">
+            <span className="badge good">x402</span> The platform (agent #1756) paid the Credit Agency (agent #1755){' '}
+            {ccd(p.amountMicroCcd, 0)} for this check.{' '}
+            <a href={`${CONFIG.explorer}/?dcount=1&dentity=transaction&dhash=${p.transaction}`} target="_blank" rel="noreferrer">
+                View payment
+            </a>
+        </p>
     );
 }

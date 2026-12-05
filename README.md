@@ -44,8 +44,19 @@ business identity provider:
 The website checks both badges in the browser before it sends either service anything:
 the agent is Active, its Agent Card matches the on-chain SHA-256 anchor (hashed in the
 browser), the owner is the expected account, and that owner has a verified Concordium ID.
-If a check fails, the site refuses to contact that agent. Per-query payment for credit
-checks through **x402** is planned, not built.
+If a check fails, the site refuses to contact that agent.
+
+**Agent-to-agent settlement over x402.** The platform buys each credit check from the
+agency for **5 CCD**, the way a bank pays a bureau per report; the borrower pays nothing.
+The verifier forwards the borrower's signed request to the agency, gets `402 Payment
+Required`, and pays with the official `@x402/concordium` scheme (exact, testnet). A
+facilitator run by a third account (Facilitator1) checks the payment, pays the network
+fee as sponsor, and settles it; only then does the agency return its decision. Before
+paying, the verifier checks that the payee is the agency agent's owner account and the
+price is at most 5 CCD. First paid check: transaction
+`6fe45e46ae1468d302b88355838a9c636f6c39fa716c1b5a3ee4c5971858d553` (Operator1 → Agency1,
+5 CCD, sponsored by Facilitator1). Protocol-Level Locks, which would hold funds until
+delivery, are not released on Concordium yet; that part is on the roadmap.
 
 ## How a loan works
 
@@ -204,7 +215,7 @@ Next:
 
 1. **Reserve fund or insurance** for defaults, financed from interest
 2. **Collections by the platform**, with the identity handover on default described above
-3. **x402 payments** for credit checks between agents
+3. **Protocol-Level Locks** for x402 payments that hold funds until delivery, once Concordium releases them
 4. **Stablecoin loans** using Concordium Protocol-Level Tokens instead of CCD
 5. **Repayment credentials**: a borrower can choose to present a good repayment record
    to get a better tier, without the agency watching the chain
@@ -263,7 +274,8 @@ paying early, interest reaching lenders through shares, catching up, and default
 | Contract tests | `concordium-smart-contract-testing` 5 (runs the real wasm module), `ed25519-dalek` for signing attestations |
 | Tier credentials | Web3 ID credentials in a CIS-4 credential registry contract, issued and revoked by the credit agency |
 | Proof verification | Node.js / TypeScript service using `@concordium/web-sdk`'s Web3 ID verification (`getPublicData`, `verifyPresentation`). It checks the tier statement and the age ≥ 18 range proof in one presentation, then signs attestations with ed25519. Byte formats are pinned by vectors shared with the contract tests |
-| Agents | Credit agency and pool verifier registered as CIS-8004 agents (#1755, #1756) with Agent Cards and badges, built from the hosted registry MCP server's unsigned payloads and signed on the Pi (`services/agency/scripts/agent.ts`). x402 per-query payments: planned |
+| Agents | Credit agency and pool verifier registered as CIS-8004 agents (#1755, #1756) with Agent Cards and badges, built from the hosted registry MCP server's unsigned payloads and signed on the Pi (`services/agency/scripts/agent.ts`) |
+| Agent payments | x402 v2 with `@x402/core` and `@x402/concordium` 2.33.0: agency paywall (`services/agency/src/paywall.ts`), platform buyer with payee and price guards (`services/verifier/src/creditcheck.ts`), facilitator on its own account (`services/agency/src/facilitator-main.ts`) using Concordium sponsored transactions |
 | Chain access | `@concordium/web-sdk` over Concordium's public gRPC endpoint (deploy, init, update, invoke) |
 | Transaction signing | `@concordium/web-sdk` signing from the owner account. Registry tools return unsigned payloads by design |
 | Borrower wallet | Concordium mobile wallet over WalletConnect, which holds the identity, the tier credential, and produces the proofs |

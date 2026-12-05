@@ -115,3 +115,5 @@ footer a { color: inherit; }
 .checks li.fail { color: var(--bad); }
 .checks li.links { color: var(--muted); overflow-wrap: anywhere; }
 .checks a { color: inherit; }
+.x402 { font-size: 13px; color: var(--muted); margin: 8px 0 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.x402 a { color: inherit; }

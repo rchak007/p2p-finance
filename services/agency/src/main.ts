@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { Bureau } from './bureau.ts';
 import { checkAccountKey, loadAccount, testnetClient } from './chain.ts';
 import { GrpcAgencyChain, HttpIssuer } from './live.ts';
+import { Paywall } from './paywall.ts';
 import { makeServer } from './server.ts';
 import { JsonStore } from './store.ts';
 import type { Agency } from './agency.ts';
@@ -45,6 +46,11 @@ const agency: Agency = {
 };
 
 const port = Number(env.PORT ?? 8788);
+// x402: credit checks cost 5 CCD, paid to the agency. Off when no facilitator is configured.
+const paywall = env.FACILITATOR_URL
+    ? await Paywall.create(env.FACILITATOR_URL, issuerAccount.address.address, `${env.PUBLIC_URL ?? 'http://localhost:' + port}/apply`)
+    : undefined;
+console.log(paywall ? `x402 paywall on /apply via ${env.FACILITATOR_URL}` : 'x402 paywall off (no FACILITATOR_URL)');
 makeServer(
     agency,
     {
@@ -60,4 +66,5 @@ makeServer(
     },
     env.CORS_ORIGIN ?? '*',
     new URL('../../agent-cards/agency.json', import.meta.url).pathname,
+    paywall,
 ).listen(port, () => console.log(`credit agency listening on :${port}, registry ${registry.index},${registry.subindex}`));

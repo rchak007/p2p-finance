@@ -11,7 +11,7 @@ import {
     type CredentialStatements,
 } from '@concordium/web-sdk';
 import { requireAgent } from './agents';
-import { agency, reads } from './api';
+import { agency, reads, verifier } from './api';
 import { CONFIG, CONTRACT_ERRORS, ERROR_TEXT } from './config';
 
 let api: WalletApi | null = null;
@@ -104,9 +104,11 @@ async function finalized(hash: string): Promise<void> {
 /** Proves account ownership to the credit agency and returns its decision. */
 export async function checkCredit(account: string) {
     await requireAgent('agency');
+    await requireAgent('verifier');
     const { requestId, message } = await agency.start(account);
     const signature = await (await wallet()).signMessage(account, message);
-    return agency.apply(requestId, account, signature);
+    // The platform's verifier forwards the signed request and pays the agency 5 CCD over x402.
+    return verifier.creditCheck(requestId, account, signature);
 }
 
 /** Adds the tier credential to the wallet. The wallet makes the holder key; the agency registers it. */

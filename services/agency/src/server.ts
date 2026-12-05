@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { HttpError, apply, handleDefault, issue, startApplication, type Agency } from './agency.ts';
+import { CREDIT_CHECK_PRICE_MICRO, type Paywall } from './paywall.ts';
 
 const MAX_BODY = 256 * 1024;
 
@@ -34,7 +35,7 @@ export type PublicInfo = {
     tiers: { tier: number; band: string }[];
 };
 
-export function makeServer(a: Agency, info: PublicInfo, corsOrigin: string, agentCardFile?: string): Server {
+export function makeServer(a: Agency, info: PublicInfo, corsOrigin: string, agentCardFile?: string, paywall?: Paywall): Server {
     return createServer(async (req: IncomingMessage, res: ServerResponse) => {
         const send = (status: number, body: unknown) => {
             res.writeHead(status, {
@@ -57,7 +58,33 @@ export function makeServer(a: Agency, info: PublicInfo, corsOrigin: string, agen
                 return res.end(body);
             }
             if (req.method === 'POST' && path === '/apply/start') return send(200, startApplication(a, json(await readRaw(req))));
-            if (req.method === 'POST' && path === '/apply') return send(200, await apply(a, json(await readRaw(req))));
+            if (req.method === 'POST' && path === '/apply') {
+                const body = json(await readRaw(req));
+                if (!paywall) return send(200, await apply(a, body));
+                // x402: 402 until a verified 5 CCD payment comes with the request. The check runs
+                // first and the payment settles only if it succeeded, so nobody pays for an error.
+                const charge = await paywall.check(req.headers['payment-signature'] as string | undefined);
+                if (!charge.paid) {
+                    res.writeHead(402, {
+                        'content-type': 'application/json',
+                        'access-control-allow-origin': corsOrigin,
+                        ...charge.headers,
+                    });
+                    return res.end(JSON.stringify(charge.body));
+                }
+                const decision = await apply(a, body);
+                const s = await paywall.settle(charge);
+                if (!s.ok) {
+                    if ('issueToken' in decision) a.tokens.delete(decision.issueToken);
+                    throw new HttpError(402, 'payment_failed', `payment did not settle: ${s.error ?? 'unknown'}`);
+                }
+                console.log(`credit check paid: ${s.transaction} from ${s.payer}`);
+                res.setHeader('payment-response', s.header);
+                return send(200, {
+                    ...decision,
+                    payment: { protocol: 'x402', amountMicroCcd: CREDIT_CHECK_PRICE_MICRO, transaction: s.transaction, payer: s.payer, payTo: info.issuerAccount },
+                });
+            }
             if (req.method === 'POST' && path === '/issue') return send(200, await issue(a, json(await readRaw(req))));
             if (req.method === 'POST' && path === '/reports/default') {
                 return send(200, await handleDefault(a, await readRaw(req), req.headers));
