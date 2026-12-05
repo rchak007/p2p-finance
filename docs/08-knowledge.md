@@ -510,6 +510,49 @@ see your passport.
 **So the passport goes to the provider only, and the provider talks to your wallet
 only.** The blockchain never deals with your documents, just math it can check.
 
+**Follow-up:**
+> So basically the provider is also on the blockchain. From the blockchain is able to
+> sign the transaction so that I get the ID back in my wallet, right? So because they
+> are connected, that's why they're able to sign it into my wallet directly.
+
+**Answer:** Not quite. The provider is **known to** the blockchain, but it doesn't
+**sign a transaction** to put the ID in your wallet. Issuing your identity happens
+**off the blockchain**.
+
+**What's actually on the blockchain:** a registry of approved identity providers. Each
+one's **name and public key** is recorded on-chain through Concordium's governance
+process. Our own website reads this list: the "Test IDP (Business)" name in the "Who
+you're dealing with" panel came straight from the chain.
+
+**How your ID reaches your wallet:**
+1. Your wallet sends the request to the **provider's website or server** over the
+   internet, like any app talking to a server.
+2. The provider checks your passport and **signs your identity with its private
+   key**. This is a cryptographic signature, like a digital stamp. It's not a
+   blockchain transaction.
+3. The provider's server sends the signed identity **straight back to your wallet
+   over the internet**. No blockchain involved, no fee, nothing recorded on-chain.
+
+**The blockchain only gets involved later**, when **your wallet** creates an account.
+Then your wallet sends a transaction with the account credential (step 6 above). The
+chain looks up the provider's public key in its registry and checks the signature is
+genuine.
+
+**An analogy:** the passport office stamps your passport at its own desk, not at the
+border. The border keeps a list of genuine stamps. When you travel, the border checks
+your stamp against the list, and doesn't need to phone the passport office.
+
+| | Passport analogy | Concordium |
+|---|---|---|
+| Who stamps or signs | The passport office, at its desk | The identity provider, on its own server |
+| How you get it | Handed to you | Sent to your wallet over the internet |
+| The list of genuine stamps | Kept at the border | Providers' public keys on the blockchain |
+| The check | Border checks your stamp | The chain checks the signature when your wallet creates an account |
+
+**Why it's designed this way:** your personal details never travel through the
+blockchain, where they'd be public forever. Only the provider sees them, and only
+your wallet keeps them.
+
 More technical detail (what an identity object contains, the identity providers,
 Privacy Guardians): [`02-identity.md`](02-identity.md).
 
