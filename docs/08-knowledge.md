@@ -476,6 +476,40 @@ verifier only sees "yes, 18+". That's why proofs are fast and private.
 **Testnet note:** "Test IDP" skips the passport step and signs a made-up identity,
 but every cryptographic step above is real.
 
+**Follow-up:**
+> So if I am a borrower or a person, I created a wallet, I have the secret keys, and
+> then Concordium creates the ID or whatever. Then I have a link to go to the
+> provider, and then that provider knows my Concordium ID, and then I only give the
+> passbook to the provider, and then they verify, and then this connected back to the
+> Concordium saying I am an identity that is true, right?
+
+**Answer:** Almost exactly right. Three small corrections, all about *who* does each
+step:
+
+| What you said | What actually happens |
+|---|---|
+| "Concordium creates the ID" | **Your wallet** creates the identity request on your device, from your secret keys. Concordium the company isn't involved here, and nothing goes on the blockchain yet |
+| "The provider knows my Concordium ID" | Yes, sort of. When you pick a provider, the wallet opens the provider's page and passes along your request with your **public identifier**. That's what the provider sees, never your secret keys |
+| "Connected back to Concordium saying I am an identity" | The provider sends the signed identity **back to your wallet**, not to Concordium or the blockchain. The blockchain only hears about it when you create an account (step 6 above) |
+
+**The sentence, corrected:**
+
+> I create a wallet and get my seed phrase. **My wallet** makes my secret keys and an
+> identity request with my public identifier. The wallet takes me to the provider and
+> hands it that request. I show my passport **only to the provider**. The provider
+> verifies me, records "this public identifier = this person", signs my identity and
+> sends it **back to my wallet**. When I create an account, my wallet puts a proof on
+> the blockchain that a real provider signed my identity, and the blockchain accepts
+> it.
+
+**How the blockchain knows the provider's signature is real:** it already has each
+approved provider's **public key** on record. When your account's proof arrives, the
+chain checks the signature against that key. It doesn't need to call the provider or
+see your passport.
+
+**So the passport goes to the provider only, and the provider talks to your wallet
+only.** The blockchain never deals with your documents, just math it can check.
+
 More technical detail (what an identity object contains, the identity providers,
 Privacy Guardians): [`02-identity.md`](02-identity.md).
 
