@@ -27,6 +27,7 @@ Design and research only. **No code has been written yet.** This folder contains
 | `docs/06-open-questions.md` | Six unresolved questions, one of which may change the architecture |
 | `docs/07-demo-accounts.md` | Demo accounts, contracts, agents, website |
 | `docs/08-knowledge.md` | Plain-language knowledge guide: the 15 steps, identity vs KYC, agents, business model, x402 |
+| `docs/09-issues.md` | Issues hit during development and testing: symptom, cause, fix, lessons |
 
 A companion Claude Doc holds the same material with an architecture diagram:
 <https://claude.ai/artifact/VNDCmxYvg3CthQf16557v1>
@@ -230,6 +231,9 @@ Full treatment in `docs/01-project.md`, "The hard problems".
   `/agent-card.json` by each service, pinned with `agent.ts set-uri`. #1755 agency (Agency1), #1756 verifier
   (Operator1). `check_badge`: badge_valid true, all checks pass.
   Gotcha: the card is hashed byte for byte. Editing a card file breaks the badge until `set-uri` pins the new hash.
+  Gotcha (hit 5 Dec): the web3id-issuer reads Agency1's nonce once at startup. Any other Agency1 transaction
+  (`agent.ts`) makes credential issuing fail with "Duplicate nonce" (500 "Could not submit transaction") until
+  the issuer is restarted.
 - Web: "Who you're dealing with" panel (`web/src/agents.ts`): Concordium badge verdict + own card hash + pinned owner
   + owner's IdP via gRPC-web. `requireAgent()` gates credit check, credential add, lender proof and borrow proof.
 - `dev-up.sh` now records the service's own pid (exec), so `dev-down.sh` stops the right process.
