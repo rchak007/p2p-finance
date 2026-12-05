@@ -388,7 +388,100 @@ First payment on testnet:
 
 ---
 
-## 8. Accounts used in the demo
+## 8. How a Concordium ID is tied to you (seed phrase, passport, keys)
+
+**Question:**
+> Also, tell me something. When the Concordium gives a Concordium ID to say that, you
+> know, this identity provider already checked I'm an identity, at this point, how
+> are they recognizing me? Let's say I'm a borrower, right? So I still haven't, does
+> it do after I create the seed phrase, or like how does it know the ID is there?
+> Because of course, in real world, I've given my driver license or whatever,
+> passport, let's say. So then I as a borrower, I gave the passport and the provider
+> has said, yes, he's a real person. And then I get a Concordium ID. But how is the
+> Concordium ID relating to me? Is it just based on the passport details? Is it like
+> a hashed one? Or have I already created the seed phrase? So then it can say that,
+> hey, this seed phrase has already, you know, has the Concordium ID. Can you tell me
+> that a little bit of detail I want to understand?
+
+**Answer:**
+
+The short answer: **the seed phrase comes first.** The link between you and your
+Concordium ID is **secret keys made from your seed phrase**, signed off by the
+identity provider after it checks your passport. It's **not a hash of your
+passport.**
+
+**Step by step, for you as a borrower:**
+
+1. **You create the wallet and get your seed phrase.** No identity exists yet. The
+   seed phrase is the master secret everything else is calculated from.
+2. **The wallet makes identity secrets from your seed.** Before talking to any
+   provider, it derives a few secret numbers. The main one is an **ID credential
+   secret**, which never leaves your device. From it, the wallet calculates a
+   matching **public identifier**, which can be shown safely. It's like a padlock
+   (public) and its key (secret).
+3. **The wallet sends an identity request to the provider you pick.** The request
+   contains:
+   - your **public identifier**
+   - a **locked copy of that identifier** that only the independent **Privacy
+     Guardians** (formerly called "anonymity revokers") can open, and only several of
+     them together
+   - mathematical proofs that the request was built correctly
+
+   It does **not** contain your secret or your seed.
+4. **The provider does the KYC.** You show your passport or driver's license and do a
+   selfie or liveness check. The provider then writes in its own records: **"public
+   identifier X belongs to this person, passport number …"**. That record is the
+   real-world link to you, and it stays with the provider.
+5. **The provider signs your identity and sends it back to your wallet.** This signed
+   package, the **identity object**, contains your details (name, date of birth,
+   nationality, document number and so on) and the provider's signature. The
+   signature binds those details to **your secret**. Only someone holding your secret
+   can ever use this identity. It's stored **in your wallet only**, not on the
+   blockchain.
+6. **You create accounts from the identity.** When the wallet creates Borrower1, it
+   puts an **account credential** on-chain. It contains:
+   - **commitments** to your details: sealed versions that hide the values but lock
+     them in, so you can later prove facts about them
+   - a fresh, scrambled copy of the provider's signature, proving a real provider
+     signed this; it's scrambled so that two of your accounts can't be linked to
+     each other
+   - the locked identifier for the Privacy Guardians
+
+   The account's signing keys also come from your seed. No name, no passport number,
+   nothing readable goes on-chain.
+
+**So how does the Concordium ID "relate to you"? It's tied to you in two ways:**
+
+| Tie | What makes it | Who can use it |
+|---|---|---|
+| **Cryptographic** | Secrets derived from **your seed phrase**, bound to your details by the provider's signature | Only you, through your wallet |
+| **Legal** | The provider's record: "public identifier X = this passport holder" | The provider, plus the Privacy Guardians under a court order |
+
+On a "hash of the passport": close in spirit. The on-chain **commitments** work like
+hashes: they hide the value and lock it in. But they're special, because they let you
+prove facts later ("born before 2008") without revealing anything else. A plain hash
+couldn't do that.
+
+**Seed phrase consequences:**
+- **Lose the seed:** you lose control of the identity and all its accounts. You'd
+  have to do KYC again for a new identity.
+- **Restore the seed on a new device:** the wallet recalculates the same secrets and
+  recovers your identity and accounts.
+
+**How this shows up in our app:** when Borrower1 proves "18+" or Lender1 does the 18+
+check, the wallet proves it against the **sealed date of birth already on-chain** in
+the account credential. Nobody contacts the identity provider at that moment, and the
+verifier only sees "yes, 18+". That's why proofs are fast and private.
+
+**Testnet note:** "Test IDP" skips the passport step and signs a made-up identity,
+but every cryptographic step above is real.
+
+More technical detail (what an identity object contains, the identity providers,
+Privacy Guardians): [`02-identity.md`](02-identity.md).
+
+---
+
+## 9. Accounts used in the demo
 
 | Account | Role |
 |---|---|
