@@ -99,3 +99,19 @@ footer a { color: inherit; }
     .row { flex-wrap: wrap; }
     input { flex: 1; }
 }
+.agents { display: grid; gap: 10px; }
+.agent { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.agent.ok { border-color: var(--good); }
+.agent.fail { border-color: var(--bad); }
+.agent-head { display: flex; gap: 10px; align-items: flex-start; }
+.agent-mark { flex: none; width: 24px; height: 24px; border-radius: 999px; display: grid; place-items: center; font-weight: 800; font-size: 13px; }
+.agent.ok .agent-mark { background: var(--good-bg); color: var(--good); }
+.agent.fail .agent-mark { background: var(--bad-bg); color: var(--bad); }
+.agent h3 { margin: 0; }
+.agent-sub { color: var(--muted); font-size: 13px; }
+.checks { list-style: none; padding: 0; margin: 6px 0 0; font-size: 13px; }
+.checks li { padding: 2px 0; }
+.checks li.ok { color: var(--good); }
+.checks li.fail { color: var(--bad); }
+.checks li.links { color: var(--muted); overflow-wrap: anywhere; }
+.checks a { color: inherit; }

@@ -56,6 +56,6 @@ setInterval(async () => {
     }
 }, config.watchIntervalMs);
 
-makeServer(verifier, config.corsOrigin, await GrpcPoolReader.create(chain.client, config.pool)).listen(config.port, () => {
+makeServer(verifier, config.corsOrigin, await GrpcPoolReader.create(chain.client, config.pool), new URL('../../agent-cards/verifier.json', import.meta.url).pathname).listen(config.port, () => {
     console.log(`verifier listening on :${config.port}, key ${signer.publicKeyHex}`);
 });

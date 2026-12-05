@@ -1,0 +1,91 @@
+{
+  "name": "P2P Finance Pool Verifier",
+  "description": "Automated verifier and keeper for the P2P Finance lending pool (contract 13259,0) on Concordium. Checks borrowers' zero-knowledge proofs (credit tier and age 18+) and signs the attestation the pool requires before it releases a loan. Checks lenders' 18+ proof. Marks loans Defaulted on-chain once an installment is a day overdue, and reports only those to the credit agency.",
+  "url": "https://raspberrypi2.tailb9c5c8.ts.net/verifier/agent-card.json",
+  "version": "1.0.0",
+  "defaultInputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "authentication": {
+    "schemes": []
+  },
+  "skills": [
+    {
+      "id": "borrow-attestation",
+      "name": "Borrow attestation",
+      "description": "Verifies a tier + age presentation and signs the borrow attestation for the proving account.",
+      "tags": [
+        "zk",
+        "lending"
+      ]
+    },
+    {
+      "id": "lender-check",
+      "name": "Lender identity check",
+      "description": "Verifies a zero-knowledge age 18+ proof from a Concordium ID.",
+      "tags": [
+        "zk",
+        "identity"
+      ]
+    },
+    {
+      "id": "default-keeper",
+      "name": "Default keeper",
+      "description": "Marks overdue loans Defaulted on-chain and reports them to the credit agency.",
+      "tags": [
+        "keeper",
+        "default"
+      ]
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "Verified by Concordium badge — on-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9Y3DdG6D6ZeaatWkc6",
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:4762fPMtqNVCikFzgXsWNERkSQYXWqi9FvbwGnoLg2hJH6qorG"
+          },
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:4762fPMtqNVCikFzgXsWNERkSQYXWqi9FvbwGnoLg2hJH6qorG",
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "services": {
+            "api": "https://raspberrypi2.tailb9c5c8.ts.net/verifier",
+            "pool": "13259,0",
+            "verifierPublicKey": "b0dc6d67e229006db7d409f9a1ff90ad0933e73054c9ed6a1ebd30ed705ddf35"
+          },
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9Y3DdG6D6ZeaatWkc6",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      }
+    ]
+  },
+  "provider": {
+    "organization": "P2P Finance",
+    "url": "https://github.com/rchak007/p2p-finance"
+  },
+  "documentationUrl": "https://github.com/rchak007/p2p-finance",
+  "registrations": [
+    {
+      "agentId": 1756,
+      "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0"
+    }
+  ]
+}

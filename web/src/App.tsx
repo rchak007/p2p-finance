@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { reads, verifier, type ApplyResult, type LoanStatus, type PoolView, type Position } from './api';
+import { AgentsCard } from './AgentsCard';
+import { requireAgent } from './agents';
 import { CONFIG } from './config';
 import { ccd, duration, short, toMicro, when } from './format';
 import { addTierCredential, checkCredit, connect, currentAccount, poolUpdate, prove, wallet } from './wallet';
@@ -102,6 +104,8 @@ export function App() {
 
             <PoolCard pool={pool} error={poolError} />
 
+            <AgentsCard />
+
             <nav className="tabs">
                 <button className={tab === 'borrow' ? 'active' : ''} onClick={() => setTab('borrow')}>
                     Borrow
@@ -181,6 +185,7 @@ const lenderVerified = (a: string): string | null => {
 
 /** Zero-knowledge "I'm 18+ with a Concordium ID" check, verified by our verifier. Returns the account that proved it. */
 async function proveLender(account: string): Promise<string> {
+    await requireAgent('verifier');
     const c = await verifier.lenderChallenge();
     const presentation = await prove(c.challenge, c.statements);
     const r = await verifier.lenderVerify(c.challenge, presentation);
@@ -393,6 +398,7 @@ function Borrow({ account, pool, onChange, tick }: { account: string; pool: Pool
                                 onClick={() =>
                                     run('Prove in your wallet, then approve the loan', async () => {
                                         const micro = toMicro(amount);
+                                        await requireAgent('verifier');
                                         const c = await verifier.challenge(saved.tier);
                                         const presentation = await prove(c.challenge, c.statements);
                                         const a = await verifier.attest(c.challenge, presentation);

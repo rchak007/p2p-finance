@@ -19,3 +19,17 @@ their Browser Wallets.
 |---|---|
 | Lending pool (`p2p-lending`) | `13259,0` (`13257,0` retired 4 Dec: old late-fee rules, never funded) |
 | Tier credential registry (CIS-4) | `13227,0` |
+
+## Agents (CIS-8004 Agent Registry `12802,0`)
+
+| Agent | Token | Badge | Owner | Agent Card |
+|---|---|---|---|---|
+| P2P Credit Agency | 1755 | `JyP9Y289L4iAjXLjRALLU` | Agency1 | https://raspberrypi2.tailb9c5c8.ts.net/agency/agent-card.json |
+| P2P Finance Pool Verifier | 1756 | `JyP9Y3DdG6D6ZeaatWkc6` | Operator1 | https://raspberrypi2.tailb9c5c8.ts.net/verifier/agent-card.json |
+
+Check: `https://agent-registry-mcp.concordium.com/v1/check-badge/<badge>?network=testnet`
+
+## Website
+
+https://p2p-finance-green.vercel.app (Vercel, project `p2p-finance`). Backends on the Pi through Tailscale Funnel:
+`https://raspberrypi2.tailb9c5c8.ts.net/verifier` and `/agency`.

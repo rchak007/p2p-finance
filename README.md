@@ -29,13 +29,23 @@ after a document check and a liveness scan. P2P Finance builds on that:
 |---|---|---|
 | **Borrower** | A Concordium ID and a tier credential in their wallet | Zero-knowledge proofs of their tier and that they are over 18, nothing else |
 | **Credit agency** | The borrower's score | Only a tier band (never the score), as a Web3 ID credential |
-| **Lenders** | CCD in the pool | Nothing. No identity is needed to lend |
+| **Lenders** | CCD in the pool | A zero-knowledge proof that a verified person aged 18+ is behind the account, nothing else |
 | **Lending pool** | The funds and the loan book | Loans are public but pseudonymous |
 
-The credit agency is a **registered CIS-8004 agent** on Concordium's Agent Registry.
-Its *Verified by Concordium* badge proves a real, accountable company operates it,
-and lenders can check that on-chain without trusting anyone's word. Credit checks are
-paid per query through **x402**.
+Both automated services are **registered CIS-8004 agents** on Concordium's Agent
+Registry (testnet `12802,0`), each owned by an account verified by Concordium's
+business identity provider:
+
+| Agent | Badge | Does |
+|---|---|---|
+| P2P Credit Agency, #1755 | `JyP9Y289L4iAjXLjRALLU` | Credit check, issues and revokes tier credentials |
+| P2P Finance Pool Verifier, #1756 | `JyP9Y3DdG6D6ZeaatWkc6` | Checks proofs, signs borrow attestations, marks defaults |
+
+The website checks both badges in the browser before it sends either service anything:
+the agent is Active, its Agent Card matches the on-chain SHA-256 anchor (hashed in the
+browser), the owner is the expected account, and that owner has a verified Concordium ID.
+If a check fails, the site refuses to contact that agent. Per-query payment for credit
+checks through **x402** is planned, not built.
 
 ## How a loan works
 
@@ -204,9 +214,9 @@ paying early, interest reaching lenders through shares, catching up, and default
 | Contract tests | `concordium-smart-contract-testing` 5 (runs the real wasm module), `ed25519-dalek` for signing attestations |
 | Tier credentials | Web3 ID credentials in a CIS-4 credential registry contract, issued and revoked by the credit agency |
 | Proof verification | Node.js / TypeScript service using `@concordium/web-sdk`'s Web3 ID verification (`getPublicData`, `verifyPresentation`). It checks the tier statement and the age ≥ 18 range proof in one presentation, then signs attestations with ed25519. Byte formats are pinned by vectors shared with the contract tests |
-| Credit agency | CIS-8004 agent on Concordium's Agent Registry, with an Agent Card, a *Verified by Concordium* badge, x402 per-query payments, and discovery over Concordium's hosted MCP server |
+| Agents | Credit agency and pool verifier registered as CIS-8004 agents (#1755, #1756) with Agent Cards and badges, built from the hosted registry MCP server's unsigned payloads and signed on the Pi (`services/agency/scripts/agent.ts`). x402 per-query payments: planned |
 | Chain access | `@concordium/web-sdk` over Concordium's public gRPC endpoint (deploy, init, update, invoke) |
-| Transaction signing | `ccd-agent-kit` signer for agent-registry transactions. Registry tools return unsigned payloads by design |
+| Transaction signing | `@concordium/web-sdk` signing from the owner account. Registry tools return unsigned payloads by design |
 | Borrower wallet | Concordium mobile wallet over WalletConnect, which holds the identity, the tier credential, and produces the proofs |
 
 ### Lending pool contract

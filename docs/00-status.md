@@ -215,3 +215,19 @@ Full treatment in `docs/01-project.md`, "The hard problems".
 - Run everything: `scripts/dev-up.sh` (HOST=Tailscale IP), stop: `scripts/dev-down.sh`. Logs in `logs/`.
   Website at http://100.77.66.80:5173 from any tailnet device.
 - Borrower1 seeded at score 780 (good).
+
+### 2026-12-04: Vercel, lender 18+ check, agents registered
+- Backends public via Tailscale Funnel (user ran `sudo tailscale funnel --bg --set-path /verifier http://127.0.0.1:8787`
+  and `/agency` → 8788; off: `sudo tailscale funnel --https=443 off`). Funnel strips the path prefix.
+- Website on Vercel: `cd web && npx vercel deploy --prod --yes` (login on the Pi as rchak007). Backend URLs in
+  `web/.env.production` (git-ignored by `.env*`). https://p2p-finance-green.vercel.app
+- Lender check: verifier `POST /lender/challenge` + `/lender/verify` (one Concordium ID, accepted IdP, age >= 18,
+  nothing stored). Lend tab requires it before Deposit (UI gate; the contract still accepts any account).
+- Agents: `node services/agency/scripts/agent.ts register <acct>` (build_register from the hosted MCP server, signed
+  locally), cards built with `build_agent_card`, saved verbatim in `services/agent-cards/*.json` and served at
+  `/agent-card.json` by each service, pinned with `agent.ts set-uri`. #1755 agency (Agency1), #1756 verifier
+  (Operator1). `check_badge`: badge_valid true, all checks pass.
+  Gotcha: the card is hashed byte for byte. Editing a card file breaks the badge until `set-uri` pins the new hash.
+- Web: "Who you're dealing with" panel (`web/src/agents.ts`): Concordium badge verdict + own card hash + pinned owner
+  + owner's IdP via gRPC-web. `requireAgent()` gates credit check, credential add, lender proof and borrow proof.
+- `dev-up.sh` now records the service's own pid (exec), so `dev-down.sh` stops the right process.

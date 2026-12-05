@@ -59,4 +59,5 @@ makeServer(
         ],
     },
     env.CORS_ORIGIN ?? '*',
+    new URL('../../agent-cards/agency.json', import.meta.url).pathname,
 ).listen(port, () => console.log(`credit agency listening on :${port}, registry ${registry.index},${registry.subindex}`));

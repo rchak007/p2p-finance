@@ -1,0 +1,90 @@
+{
+  "name": "P2P Credit Agency",
+  "description": "Credit agency for P2P Finance on Concordium. Checks a borrower's credit file after they prove account ownership, and issues a Web3 ID credential carrying only a tier band (good or fair), never the raw score. It does not see or follow loans; the only exception is a loan marked Defaulted on-chain, which it acts on (revoke credential, credit mark, collections).",
+  "url": "https://raspberrypi2.tailb9c5c8.ts.net/agency/agent-card.json",
+  "version": "1.0.0",
+  "defaultInputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "authentication": {
+    "schemes": []
+  },
+  "skills": [
+    {
+      "id": "credit-check",
+      "name": "Credit check",
+      "description": "Signed-message account proof in, approve or decline out, with a tier band.",
+      "tags": [
+        "credit",
+        "identity"
+      ]
+    },
+    {
+      "id": "issue-tier-credential",
+      "name": "Issue tier credential",
+      "description": "Issues a revocable Web3 ID credential (registry 13227,0) carrying the tier band only.",
+      "tags": [
+        "web3id",
+        "credential"
+      ]
+    },
+    {
+      "id": "default-handling",
+      "name": "Default handling",
+      "description": "On a verifier-signed report of an on-chain Defaulted loan: revoke the credential, record the default, refer to collections.",
+      "tags": [
+        "default"
+      ]
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "Verified by Concordium badge — on-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9Y289L4iAjXLjRALLU",
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:42q3JgovhWPA5QNbgxEAzwwQz3uajQaXP5WqgqXKmuyWvhnLBg"
+          },
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:42q3JgovhWPA5QNbgxEAzwwQz3uajQaXP5WqgqXKmuyWvhnLBg",
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "services": {
+            "api": "https://raspberrypi2.tailb9c5c8.ts.net/agency",
+            "info": "https://raspberrypi2.tailb9c5c8.ts.net/agency/info",
+            "credentialRegistry": "13227,0"
+          },
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9Y289L4iAjXLjRALLU",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      }
+    ]
+  },
+  "provider": {
+    "organization": "P2P Finance",
+    "url": "https://github.com/rchak007/p2p-finance"
+  },
+  "documentationUrl": "https://github.com/rchak007/p2p-finance",
+  "registrations": [
+    {
+      "agentId": 1755,
+      "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0"
+    }
+  ]
+}

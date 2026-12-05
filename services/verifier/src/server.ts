@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { HttpError, attest, issueChallenge, issueLenderChallenge, verifyLender, type Verifier } from './attest.ts';
 import type { PoolReader } from './reader.ts';
@@ -36,7 +37,7 @@ export function info(v: Verifier) {
     };
 }
 
-export function makeServer(v: Verifier, corsOrigin: string, reader?: PoolReader): Server {
+export function makeServer(v: Verifier, corsOrigin: string, reader?: PoolReader, agentCardFile?: string): Server {
     return createServer(async (req: IncomingMessage, res: ServerResponse) => {
         const send = (status: number, body: unknown) => {
             res.writeHead(status, {
@@ -52,6 +53,12 @@ export function makeServer(v: Verifier, corsOrigin: string, reader?: PoolReader)
             if (req.method === 'OPTIONS') return send(204, null);
             if (req.method === 'GET' && path === '/health') return send(200, { ok: true });
             if (req.method === 'GET' && path === '/info') return send(200, info(v));
+            if (req.method === 'GET' && path === '/agent-card.json' && agentCardFile) {
+                // Served byte for byte: the registry pins the SHA-256 of exactly these bytes.
+                const body = await readFile(agentCardFile);
+                res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' });
+                return res.end(body);
+            }
             if (reader && req.method === 'GET') {
                 if (path === '/schema') return send(200, { schema: reader.schemaBase64() });
                 if (path === '/pool') return send(200, await reader.pool());

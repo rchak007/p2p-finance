@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { HttpError, apply, handleDefault, issue, startApplication, type Agency } from './agency.ts';
 
@@ -33,7 +34,7 @@ export type PublicInfo = {
     tiers: { tier: number; band: string }[];
 };
 
-export function makeServer(a: Agency, info: PublicInfo, corsOrigin: string): Server {
+export function makeServer(a: Agency, info: PublicInfo, corsOrigin: string, agentCardFile?: string): Server {
     return createServer(async (req: IncomingMessage, res: ServerResponse) => {
         const send = (status: number, body: unknown) => {
             res.writeHead(status, {
@@ -49,6 +50,12 @@ export function makeServer(a: Agency, info: PublicInfo, corsOrigin: string): Ser
             if (req.method === 'OPTIONS') return send(204, null);
             if (req.method === 'GET' && path === '/health') return send(200, { ok: true });
             if (req.method === 'GET' && path === '/info') return send(200, { service: 'p2p-credit-agency', ...info });
+            if (req.method === 'GET' && path === '/agent-card.json' && agentCardFile) {
+                // Served byte for byte: the registry pins the SHA-256 of exactly these bytes.
+                const body = await readFile(agentCardFile);
+                res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-cache' });
+                return res.end(body);
+            }
             if (req.method === 'POST' && path === '/apply/start') return send(200, startApplication(a, json(await readRaw(req))));
             if (req.method === 'POST' && path === '/apply') return send(200, await apply(a, json(await readRaw(req))));
             if (req.method === 'POST' && path === '/issue') return send(200, await issue(a, json(await readRaw(req))));
