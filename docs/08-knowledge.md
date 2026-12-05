@@ -670,6 +670,26 @@ debt must trace to the individual who owes it.
 | Agent NFT | ❌ | ✅ Through its owner account |
 | Web3 ID credential | ❌ | Only as trustworthy as its issuer |
 
+**Follow-up:**
+> basically Concordium doesn't let you create an account without some identity
+> verification, right?
+
+**Answer:** Yes, that's a rule of the blockchain itself.
+- **It's enforced at the protocol level.** Creating an account means submitting an
+  account credential, and every node on the network checks that it carries a valid
+  signature from an approved identity provider. Without one, the network rejects it.
+  Wallets and apps can't skip this.
+- **Business accounts work the same way**, verified as a company instead of a person,
+  like Agency1, Operator1 and Facilitator1.
+- **One identity can create several accounts**, and outsiders can't link them to each
+  other. Every one of them is still backed by that verified identity.
+- **On testnet,** the rule still applies, but the "verification" is done by fake Test
+  IDPs that approve anyone.
+
+That's the foundation the whole project stands on: because no account can exist
+without a verified identity, "every borrower and lender is a real person" is
+guaranteed by the chain, not just promised by our app.
+
 More technical detail (what an identity object contains, the identity providers,
 Privacy Guardians): [`02-identity.md`](02-identity.md).
 
