@@ -723,7 +723,50 @@ on most blockchains.
 
 ---
 
-## 10. Accounts used in the demo
+## 10. Are lenders really anonymous?
+
+**Question:**
+> Technically, if a lender wants to lend, I mean, they really can't be anonymous
+> because they still need to come in with an identity, because they need to have a
+> Concordium account to lend, right?
+
+**Answer:**
+
+Right. On Concordium, a lender **can't be fully anonymous**, because every account has
+a verified identity behind it. The accurate word is **private**: nobody in the app
+learns who the lender is, but they're identifiable through a legal process.
+
+**Who knows who a lender is:**
+
+| Who | Knows the lender's identity? | What they see |
+|---|---|---|
+| The pool and the platform | ❌ No | An account address, plus "verified person, 18+" from the zero-knowledge check |
+| Borrowers | ❌ No | Nothing about lenders at all |
+| The credit agency | ❌ No | Nothing; it never deals with lenders |
+| Anyone watching the blockchain | ❌ No | The address and its deposits and withdrawals: amounts and times are public, the name isn't |
+| The identity provider | Knows the **person**, not the **account** | It did the KYC, but it can't tell which accounts belong to that identity, so it doesn't know they lend |
+| Provider + Privacy Guardians, with court orders | ✅ Yes | Together they can link the account to the person. That's the legal route |
+
+**The more precise terms:**
+- **Anonymous:** nobody can ever find out who you are. Not possible on Concordium, by
+  design.
+- **Pseudonymous:** you act under an address, a pseudonym. That's what happens on-chain
+  here.
+- **Private but accountable:** nobody in the app learns who you are, yet a legal
+  process can. That's what our lenders are, and it's what regulators want.
+
+**Why that's a feature, not a flaw:** regulators worry about anonymous money in
+lending pools, because of money laundering. Our pool can say "every lender is a
+verified person, aged 18+, identifiable by law if needed" while still telling lenders
+"neither the platform nor borrowers will ever know who you are". Most crypto lending
+can't say either half of that.
+
+**Wording for the pitch:** instead of "lenders stay anonymous", say **"Lenders stay
+private: neither the platform nor borrowers learn who they are."**
+
+---
+
+## 11. Accounts used in the demo
 
 | Account | Role |
 |---|---|
