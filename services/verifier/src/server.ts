@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { HttpError, attest, issueChallenge, type Verifier } from './attest.ts';
+import { HttpError, attest, issueChallenge, issueLenderChallenge, verifyLender, type Verifier } from './attest.ts';
 import type { PoolReader } from './reader.ts';
 
 const ACCOUNT_PATH = /^\/(loan|position)\/([1-9A-HJ-NP-Za-km-z]{50})$/;
@@ -61,6 +61,11 @@ export function makeServer(v: Verifier, corsOrigin: string, reader?: PoolReader)
             if (req.method === 'POST' && path === '/challenge') {
                 const body = await readJson(req);
                 return send(200, issueChallenge(v, body.tier));
+            }
+            if (req.method === 'POST' && path === '/lender/challenge') return send(200, issueLenderChallenge(v));
+            if (req.method === 'POST' && path === '/lender/verify') {
+                const body = await readJson(req);
+                return send(200, await verifyLender(v, body));
             }
             if (req.method === 'POST' && path === '/attest') {
                 const body = await readJson(req);

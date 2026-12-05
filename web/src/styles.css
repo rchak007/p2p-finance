@@ -89,6 +89,8 @@ input {
 .badge.good { background: var(--good-bg); color: var(--good); }
 .badge.warn { background: var(--warn-bg); color: var(--warn); }
 .badge.bad { background: var(--bad-bg); color: var(--bad); }
+.verify { border: 1px solid var(--brand); border-radius: 10px; padding: 12px 14px; margin: 8px 0 12px; }
+.verify p { margin: 4px 0 10px; }
 .progress { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 6px 0 12px; }
 .progress div { height: 100%; background: var(--good); }
 footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 24px; }

@@ -100,4 +100,10 @@ export type Attested = {
 export const verifier = {
     challenge: (tier: number) => call<Challenge>(CONFIG.verifierUrl, '/challenge', { tier }),
     attest: (challenge: string, presentation: string) => call<Attested>(CONFIG.verifierUrl, '/attest', { challenge, presentation }),
+    lenderChallenge: () => call<Omit<Challenge, 'tier'>>(CONFIG.verifierUrl, '/lender/challenge', {}),
+    lenderVerify: (challenge: string, presentation: string) =>
+        call<{ verified: true; account: string; minAge: number; verifiedAt: string }>(CONFIG.verifierUrl, '/lender/verify', {
+            challenge,
+            presentation,
+        }),
 };

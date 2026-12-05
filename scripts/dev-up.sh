@@ -9,7 +9,9 @@ mkdir -p logs run
 start() { # name, dir, command...
     local name=$1 dir=$2; shift 2
     if [ -f "run/$name.pid" ] && kill -0 "$(cat "run/$name.pid")" 2>/dev/null; then echo "$name already running"; return; fi
-    (cd "$ROOT/$dir" && nohup "$@" > "$ROOT/logs/$name.log" 2>&1 & echo $! > "$ROOT/run/$name.pid")
+    # exec, so the recorded pid is the service itself and dev-down.sh stops the right process.
+    (cd "$ROOT/$dir" && exec nohup "$@" > "$ROOT/logs/$name.log" 2>&1) &
+    echo $! > "$ROOT/run/$name.pid"
     echo "started $name"
 }
 start issuer . vendor/concordium-web3id/target/release/web3id-issuer \

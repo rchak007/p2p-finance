@@ -170,21 +170,67 @@ function PoolCard({ pool, error }: { pool: PoolView | null; error: string | null
     );
 }
 
+const LENDER_KEY = (a: string) => `p2p:lender:${CONFIG.pool.index}:${a}`;
+const lenderVerified = (a: string): string | null => {
+    try {
+        return localStorage.getItem(LENDER_KEY(a));
+    } catch {
+        return null;
+    }
+};
+
+/** Zero-knowledge "I'm 18+ with a Concordium ID" check, verified by our verifier. Returns the account that proved it. */
+async function proveLender(account: string): Promise<string> {
+    const c = await verifier.lenderChallenge();
+    const presentation = await prove(c.challenge, c.statements);
+    const r = await verifier.lenderVerify(c.challenge, presentation);
+    if (r.account !== account) throw new Error('The proof came from a different account than the one connected. Pick the same account in the wallet.');
+    try {
+        localStorage.setItem(LENDER_KEY(account), r.verifiedAt);
+    } catch {
+        /* forgotten next visit; the lender just proves again */
+    }
+    return r.verifiedAt;
+}
+
 function Lend({ account, onChange, tick }: { account: string; onChange: () => void; tick: number }) {
     const [pos, setPos] = useState<Position | null>(null);
-    const [amount, setAmount] = useState('500');
+    const [amount, setAmount] = useState('100');
+    const [verifiedAt, setVerifiedAt] = useState<string | null>(() => lenderVerified(account));
     const { busy, error, note, run } = useAsync();
 
     useEffect(() => {
         reads.position(account).then(setPos, () => setPos(null));
     }, [account, tick]);
+    useEffect(() => setVerifiedAt(lenderVerified(account)), [account]);
 
     return (
-        <Card title="Lend">
+        <Card title="Lend" aside={verifiedAt ? <span className="badge good">Identity verified · 18+</span> : undefined}>
             <p>
                 Deposit CCD and receive pool shares. Borrowers' interest raises the value of every share. Nobody learns who
                 you are, and you never learn who borrowed.
             </p>
+            {!verifiedAt && (
+                <div className="verify">
+                    <h3>Verify your identity</h3>
+                    <p>
+                        Your wallet proves, with zero knowledge, that this account belongs to a verified person aged 18 or over.
+                        The pool learns nothing else: not your name, not your birth date.
+                    </p>
+                    <button
+                        className="primary"
+                        disabled={!!busy}
+                        onClick={() =>
+                            run('Waiting for the proof (approve in your wallet)', async () => {
+                                setVerifiedAt(await proveLender(account));
+                                return 'Identity verified. You can deposit now.';
+                            })
+                        }
+                    >
+                        Verify identity (18+)
+                    </button>
+                </div>
+            )}
             <div className="stats">
                 <Stat label="Your deposit is worth" value={pos ? ccd(pos.value, 6) : '…'} />
                 <Stat label="Your shares" value={pos ? Number(pos.shares).toLocaleString() : '…'} />
@@ -194,7 +240,8 @@ function Lend({ account, onChange, tick }: { account: string; onChange: () => vo
                 <span className="unit">CCD</span>
                 <button
                     className="primary"
-                    disabled={!!busy}
+                    disabled={!!busy || !verifiedAt}
+                    title={verifiedAt ? undefined : 'Verify your identity first'}
                     onClick={() =>
                         run('Depositing (approve in your wallet)', async () => {
                             await poolUpdate(account, 'deposit', { amountMicro: toMicro(amount) });

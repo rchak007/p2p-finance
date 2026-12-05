@@ -26,6 +26,13 @@ export function borrowerStatements(policy: StatementPolicy, tier: number): Crede
         .getStatements();
 }
 
+/** What a lender's wallet must prove: a Concordium ID from an accepted identity provider, age >= minAge. Nothing revealed. */
+export function lenderStatements(policy: StatementPolicy): CredentialStatements {
+    return new Web3StatementBuilder()
+        .addForIdentityCredentials(policy.identityProviders, (b) => b.addMinimumAge(policy.minAge))
+        .getStatements();
+}
+
 /** Order-independent, type-tolerant form for comparing statements. */
 export function canonical(value: unknown): unknown {
     if (typeof value === 'bigint' || typeof value === 'number') return String(value);

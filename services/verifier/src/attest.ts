@@ -5,7 +5,7 @@ import type { ChallengeStore } from './challenges.ts';
 import { borrowMessage, type ContractRef } from './message.ts';
 import type { RecordStore } from './records.ts';
 import type { Ed25519Signer } from './signer.ts';
-import { borrowerStatements, sameStatements, statementsToJSON, type StatementPolicy } from './statements.ts';
+import { borrowerStatements, lenderStatements, sameStatements, statementsToJSON, type StatementPolicy } from './statements.ts';
 
 export class HttpError extends Error {
     readonly status: number;
@@ -37,6 +37,55 @@ export function issueChallenge(v: Verifier, tier: unknown) {
     return { challenge: c.id, tier, statements: statementsToJSON(statements), expiresAt: new Date(c.expiresAt).toISOString() };
 }
 
+/** Challenges with tier 0 are lender identity checks; borrower challenges are tier 1+. */
+const LENDER = 0;
+
+async function verifiedPresentation(v: Verifier, challengeId: string, presentation: unknown) {
+    const json = typeof presentation === 'string' ? presentation : JSON.stringify(presentation ?? null);
+    let verified;
+    try {
+        verified = await v.chain.verifyPresentation(json);
+    } catch (e) {
+        throw new HttpError(400, 'invalid_presentation', `presentation did not verify: ${(e as Error).message}`);
+    }
+    if (verified.challenge !== challengeId) throw new HttpError(400, 'wrong_challenge', 'presentation answers a different challenge');
+    return verified;
+}
+
+export function issueLenderChallenge(v: Verifier) {
+    const statements = lenderStatements(v.policy);
+    const c = v.challenges.issue(LENDER, statements, v.now());
+    return { challenge: c.id, statements: statementsToJSON(statements), expiresAt: new Date(c.expiresAt).toISOString() };
+}
+
+/**
+ * The lender check: one Concordium ID proving age >= minAge from an accepted
+ * identity provider. Returns only the account that proved it. Nothing is stored.
+ */
+export async function verifyLender(v: Verifier, body: { challenge?: unknown; presentation?: unknown }) {
+    if (typeof body.challenge !== 'string') throw new HttpError(400, 'bad_request', 'challenge is required');
+    const challenge = v.challenges.take(body.challenge, v.now());
+    if (!challenge) throw new HttpError(400, 'unknown_challenge', 'challenge unknown, used or expired');
+    if (challenge.tier !== LENDER) throw new HttpError(400, 'wrong_challenge', 'that challenge is for borrowing');
+    const verified = await verifiedPresentation(v, challenge.id, body.presentation);
+
+    const [account, ...rest] = verified.credentials;
+    if (!account || rest.length || account.kind !== 'account') {
+        throw new HttpError(400, 'wrong_credentials', 'expected exactly one Concordium ID');
+    }
+    if (!v.policy.identityProviders.includes(account.issuer)) {
+        throw new HttpError(403, 'untrusted_identity_provider', 'identity provider not accepted');
+    }
+    if (account.status !== CredentialStatus.Active) {
+        throw new HttpError(403, 'credential_not_active', `account credential is ${CredentialStatus[account.status]}`);
+    }
+    const expected = challenge.statements.find((s) => s.idQualifier.type === 'cred')?.statement;
+    if (!sameStatements(account.statement, expected)) {
+        throw new HttpError(400, 'wrong_statements', 'proved statements differ from the ones requested');
+    }
+    return { verified: true, account: account.account, minAge: v.policy.minAge, verifiedAt: new Date(v.now()).toISOString() };
+}
+
 const sameContract = (a: ContractRef, b: ContractRef) => a.index === b.index && a.subindex === b.subindex;
 
 /** Random nonce below 2^53, so it survives JSON numbers in wallets and frontends. */
@@ -57,14 +106,8 @@ export async function attest(v: Verifier, body: { challenge?: unknown; presentat
     const challenge = v.challenges.take(body.challenge, v.now());
     if (!challenge) throw new HttpError(400, 'unknown_challenge', 'challenge unknown, used or expired');
 
-    const json = typeof body.presentation === 'string' ? body.presentation : JSON.stringify(body.presentation ?? null);
-    let verified;
-    try {
-        verified = await v.chain.verifyPresentation(json);
-    } catch (e) {
-        throw new HttpError(400, 'invalid_presentation', `presentation did not verify: ${(e as Error).message}`);
-    }
-    if (verified.challenge !== challenge.id) throw new HttpError(400, 'wrong_challenge', 'presentation answers a different challenge');
+    if (challenge.tier === LENDER) throw new HttpError(400, 'wrong_challenge', 'that challenge is for the lender check');
+    const verified = await verifiedPresentation(v, challenge.id, body.presentation);
 
     const accounts = verified.credentials.filter((c) => c.kind === 'account');
     const tiers = verified.credentials.filter((c) => c.kind === 'web3');
