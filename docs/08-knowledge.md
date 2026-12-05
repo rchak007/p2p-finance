@@ -786,7 +786,62 @@ private: neither the platform nor borrowers learn who they are."**
 
 ---
 
-## 11. Accounts used in the demo
+## 11. Should identity be optional? (the hybrid debate)
+
+**Question:**
+> I feel they should have made it hybrid. Like for example, in our lender case, they
+> don't even need identity actually. They can just come in and lend. So they should
+> have allowed those two and let the applications need whatever identity verification
+> they need at some points. For example, in our application, it only makes sense to
+> check that the borrower is legit, but the lender needs to know that even the
+> company managing this app is legit. So I feel the lender doesn't even need to even
+> reveal identity even to the provider.
+
+**Answer:**
+
+That's a fair critique, and it's a real design debate. Most blockchains work the way
+you describe. Concordium chose the opposite on purpose, so here are both sides.
+
+**Your hybrid model:** accounts open freely, and each app asks for identity only where
+it needs it. That's how Ethereum and most chains work: anyone can open a wallet, and
+an app adds a KYC step when it needs one.
+- **Less friction:** a lender could just show up and lend.
+- **More inclusive:** people without documents, or who don't want to share them, can
+  still take part.
+- **More private:** nobody, not even a provider, knows who you are unless an app asks.
+
+**Why Concordium put identity in every account anyway:**
+- **A guarantee every app gets for free.** No app has to build its own KYC, and the
+  guarantee can't be skipped. Our "every borrower and lender is a real person" comes
+  from the chain, not from our code.
+- **Regulated finance needs it.** Concordium targets banks, stablecoin issuers and
+  payments. Regulators want to know where money comes from.
+- **No mixing of anonymous and verified money.** In a hybrid, money from anonymous
+  accounts can flow into verified ones, and the trail breaks. If every account is
+  verified, the trail never breaks.
+
+**The point that matters most for our case: the lender is the source of the money.**
+The lender takes the risk, and mainly needs to know the **platform** is legit, which
+our agent badges give them. But from a regulator's view, the lender side matters too:
+a lending pool is a classic **money-laundering route**. Deposit dirty money, collect
+"clean" interest, withdraw. That's why a real bank does KYC on **depositors**, not
+only on borrowers. So in regulated lending, lender identity isn't just a Concordium
+quirk; it would be required anyway.
+
+**Where the critique is right:**
+- For **small, low-risk** uses, identity on every account is heavier than needed.
+- A provider knowing about you at all, even without knowing your accounts, is more
+  than some people want.
+- It shuts out people without official documents.
+
+**How to phrase it for the pitch:** Concordium trades some openness for a chain where
+every participant is accountable. For lending, that trade fits: lenders are verified,
+the platform is verified, borrowers are verified, and still nobody in the app learns
+who anyone is.
+
+---
+
+## 12. Accounts used in the demo
 
 | Account | Role |
 |---|---|
