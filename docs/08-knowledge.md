@@ -603,6 +603,38 @@ tier 2":
 > like "18+" or a credit tier, I prove it with a zero-knowledge proof, checked by a
 > verifier the contract trusts.
 
+**Follow-up:**
+> Oh ok - so nothing on Concordium blockchain exists that is not verified identity ?
+
+**Answer:** Nearly. **Every account** on Concordium is backed by a verified identity,
+but not **everything** on the chain is an account:
+
+| Thing on the chain | Has a verified identity? | Notes |
+|---|---|---|
+| **Accounts** (Lender1, Borrower1, Operator1…) | ✅ Yes, always | No account can be created without an identity credential. Business accounts (like Agency1) are verified as companies |
+| **Smart contracts** (our pool `13259,0`, the credential registry, the Agent Registry) | ❌ No identity of their own | A contract is code. It was **deployed by an account** that has an identity, but the contract itself doesn't. Contracts can also call other contracts |
+| **Web3 ID credentials** (our credit tier credential) | ❌ Not an identity | Anyone can set up an issuer. A credential is only as trustworthy as whoever issued it, which is why our agency carries a badge |
+| **Agent NFTs** (agents #1755, #1756) | Indirectly | The agent is a token, and its **owner** is an identity-verified account |
+
+**This is why our pool only accepts deposits from accounts.** A deposit coming from
+another smart contract would have no identity behind it directly, so the pool rejects
+it with an `OnlyAccount` error.
+
+**Two caveats:**
+1. **The identity proves who *created* the account, not who's using it now.** If
+   someone hands their account keys to another person, the chain can't tell. The
+   original owner stays accountable, which is a strong reason not to share keys. For
+   lending, it also means a defaulter can't escape by blaming someone else: the debt
+   traces to the identity behind the account.
+2. **On testnet, "verified" means nothing real.** The Test IDPs approve anyone with a
+   made-up identity. Only mainnet identities come from real passport checks.
+
+**The accurate version:**
+
+> Every **account** on Concordium is tied to a verified identity. **Smart contracts
+> and credentials** aren't identities themselves, but every contract was deployed by
+> an identity-backed account, and every credential's value depends on who issued it.
+
 More technical detail (what an identity object contains, the identity providers,
 Privacy Guardians): [`02-identity.md`](02-identity.md).
 
