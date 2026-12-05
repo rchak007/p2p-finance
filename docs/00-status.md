@@ -25,6 +25,8 @@ Design and research only. **No code has been written yet.** This folder contains
 | `docs/04-hackathon.md` | Rules, dates, submission requirements, judging, scope to 9 Dec |
 | `docs/05-build-env.md` | What builds on this Pi and what doesn't, with commands |
 | `docs/06-open-questions.md` | Six unresolved questions, one of which may change the architecture |
+| `docs/07-demo-accounts.md` | Demo accounts, contracts, agents, website |
+| `docs/08-knowledge.md` | Plain-language knowledge guide: the 15 steps, identity vs KYC, agents, business model, x402 |
 
 A companion Claude Doc holds the same material with an architecture diagram:
 <https://claude.ai/artifact/VNDCmxYvg3CthQf16557v1>
