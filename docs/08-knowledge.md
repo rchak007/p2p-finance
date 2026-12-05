@@ -553,6 +553,56 @@ your stamp against the list, and doesn't need to phone the passport office.
 blockchain, where they'd be public forever. Only the provider sees them, and only
 your wallet keeps them.
 
+**Follow-up:**
+> At this point I'm still local & not on blockchain yet .. I have concordium wallet,
+> & provider has signed my KYC .. now I can go to blockchain & any smart contract
+> knows I'm verified identity wise
+
+**Answer:** Almost. There's one step in between, and a limit on what a smart contract
+can know.
+
+**The missing step: create an account.** Right now you have the **identity** in your
+wallet, on your device only. The blockchain doesn't know you exist yet. To appear on
+the blockchain, you **create an account** in the wallet. The wallet then sends one
+transaction carrying your **account credential**: sealed versions of your details
+plus the proof that a real provider signed them. The chain checks it, and only then
+does your account exist on-chain.
+
+| Stage | Where you are | Blockchain knows you? |
+|---|---|---|
+| Wallet + seed phrase | Your device | No |
+| Provider signed your identity | Your device (identity in wallet) | No |
+| **Account created** | **On-chain** (account + credential) | **Yes: an address backed by a verified identity** |
+
+**What any smart contract then knows automatically:** that **a verified person is
+behind your account.** Every Concordium account is created this way, with no
+exceptions, so if your account calls a contract, the contract can rely on it. Our pool
+uses exactly this for lenders: it only accepts deposits from accounts, and every
+account has an identity.
+
+**What a smart contract does *not* know:**
+- **Who you are.** No name, no passport number. It only sees an address.
+- **Facts about you, like "over 18" or your credit tier.** It can't read your sealed
+  details, and checking a zero-knowledge proof is too heavy to do inside a Concordium
+  contract.
+
+That second point is why our project has the **verifier**. To prove "18+ and credit
+tier 2":
+1. Your wallet makes a zero-knowledge proof from your sealed details.
+2. The **verifier**, off-chain, checks the proof against your account's credential on
+   the chain.
+3. The verifier signs a short approval.
+4. The **smart contract checks that signature**, which is easy for a contract, and
+   lends.
+
+**The accurate version of the sentence:**
+
+> I have a wallet, and the provider has signed my identity, still only on my device.
+> When I **create an account**, I'm on the blockchain, and **any smart contract knows
+> a verified person is behind my account**. If a contract needs a **fact** about me,
+> like "18+" or a credit tier, I prove it with a zero-knowledge proof, checked by a
+> verifier the contract trusts.
+
 More technical detail (what an identity object contains, the identity providers,
 Privacy Guardians): [`02-identity.md`](02-identity.md).
 
