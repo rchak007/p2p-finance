@@ -64,6 +64,13 @@ oldest unpaid installment is `default_after` overdue (testnet: 1 day) is marked
 `Defaulted` on-chain, and only then does the verifier report that one credential to
 the agency (revoke, credit mark, collections).
 
+**Roles (decided 5 Dec 2026):** the platform operator (runs the pool verifier) is
+"the bank": sets terms, approves loans, runs collections. The agency is "the bureau":
+scores and issues credentials only. Production plans, not built: collections move to
+the platform (agency hands over identity on default only, borrower consents in loan
+terms); a reserve fund or insurance covers defaults. User wants no big code changes
+before the 9 Dec deadline; these are roadmap items in the README.
+
 ## Build environment: Raspberry Pi 5, aarch64
 
 This machine is a Pi 5 (4 cores, 16 GB RAM, 1.7 TB free, Node 22, Python 3.13).

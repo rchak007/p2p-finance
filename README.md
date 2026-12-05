@@ -154,12 +154,61 @@ credential and the amount to the credit agency, which then:
   uses the agency, and a fresh account doesn't help, because the agency is the one
   party that links accounts to the person
 - **marks the default on the borrower's credit score**
-- **refers the debt to a collections agency**, which recovers it off-chain. Recovered
-  money is repaid into the loan on-chain, and the loan then closes
+- **refers the debt for collection**, which recovers it off-chain. Recovered money is
+  repaid into the loan on-chain, and the loan then closes. On testnet the agency
+  records the referral; in production the platform runs collections (see below)
 
 Because the report only ever follows a public `Defaulted` event, anyone can audit
 that the verifier reported genuine defaults and nothing else. Loans repaid on time,
 or caught up in time, never leave the protocol.
+
+## Who does what: the platform is the bank, the agency is the bureau
+
+| Party | Role | Comparable to |
+|---|---|---|
+| **P2P Finance** (platform operator, runs the pool verifier agent #1756) | Sets the loan terms, runs the platform, approves loans through its verifier, chases defaults | A bank, except it lends its customers' money, not its own |
+| **P2P Credit Agency** (agent #1755) | Scores borrowers and issues the tier credential. Nothing else | A credit bureau |
+| **Lenders** | Customers who earn the interest | Depositors |
+| **Borrowers** | Customers who get loans against their identity and credit tier | Borrowers |
+| **Lending pool** (contract `13259,0`) | Holds the money and enforces the terms. Code anyone can read, so nobody has to trust a person for it | The vault and the rulebook |
+
+The contract is trusted because its code is public. The two agents are trusted because
+a business-verified company is answerable for each one, shown by its Agent Registry
+badge. The verifier needs that accountability because the contract cannot check a
+zero-knowledge presentation itself: it releases funds only against the verifier's
+signature, so the verifier is the gatekeeper of the pool's money.
+
+**Terms are fixed per pool.** Interest, length and schedule are set when a pool is
+created and cannot change under a borrower. New terms mean a new pool. Only the
+borrowing limits and the verifier key can be updated, by the platform as pool admin.
+
+**Collections (production).** The platform never learns who its borrowers are; it sees
+zero-knowledge proofs only. On a default, and only then, the agency, which knows the
+borrower from the credit check, gives the platform the borrower's identity for
+collection. Borrowers agree to this in the loan terms. Concordium's identity
+disclosure process (identity provider plus anonymity revokers, under a legal order)
+is the backstop.
+
+**Protecting lenders (production).** Today a default is carried by the lenders. In
+production a reserve fund, or insurance, financed from a slice of the interest, covers
+defaults first, so lenders are protected by verified borrowers, credit consequences,
+collections and the reserve.
+
+## Roadmap after the hackathon
+
+Built and live on testnet: the pool contract, zero-knowledge borrower and lender
+checks, the credit agency, automatic default handling, both agents registered with
+badges, and the website.
+
+Next:
+
+1. **Reserve fund or insurance** for defaults, financed from interest
+2. **Collections by the platform**, with the identity handover on default described above
+3. **x402 payments** for credit checks between agents
+4. **Stablecoin loans** using Concordium Protocol-Level Tokens instead of CCD
+5. **Repayment credentials**: a borrower can choose to present a good repayment record
+   to get a better tier, without the agency watching the chain
+6. **Mainnet**, with the agency and platform operating as registered companies
 
 ## Why Concordium
 
