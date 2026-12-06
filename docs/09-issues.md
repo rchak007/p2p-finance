@@ -49,5 +49,7 @@ message:
 - Don't use up a one-time approval until the work behind it has succeeded. Planned fix, not built
   before the deadline: put the approval back if the issuer fails (`services/agency/src/agency.ts`).
   Then a server error never forces the borrower, and the platform's wallet, through a new paid check.
-- The x402 payment was already settled on the first check, so the platform paid twice for one
-  borrower. A real bureau would refund or reuse a check when the failure was on its side.
+- Every x402 payment was settled when its check ran. Borrower1 needed three checks before a
+  credential went through, so the platform paid 15 CCD instead of 5 (transactions in
+  [`10-testing.md`](10-testing.md)). A real bureau would refund or reuse a check when the failure
+  was on its side.

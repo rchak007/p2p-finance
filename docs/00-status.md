@@ -28,6 +28,8 @@ Design and research only. **No code has been written yet.** This folder contains
 | `docs/07-demo-accounts.md` | Demo accounts, contracts, agents, website |
 | `docs/08-knowledge.md` | Plain-language knowledge guide: the 15 steps, identity vs KYC, agents, business model, x402 |
 | `docs/09-issues.md` | Issues hit during development and testing: symptom, cause, fix, lessons |
+| `docs/10-testing.md` | Test report: 5 live testnet scenarios with screenshots, automated test coverage, x402 transactions |
+| `SUBMISSION.md` | Hackathon submission write-up (description, links, Concordium features, go-live plan) |
 
 A companion Claude Doc holds the same material with an architecture diagram:
 <https://claude.ai/artifact/VNDCmxYvg3CthQf16557v1>
