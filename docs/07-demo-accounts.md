@@ -7,8 +7,8 @@ their Browser Wallets.
 | Role | Address | Identity provider | Key on the Pi |
 |---|---|---|---|
 | Borrower1 (good credit, tier 2, up to 100 CCD) | `4Dg298sboyhgyXKcjMEb6HWhG5CHdFhrVFy3e2dAkbsAREAyu9` | 0, Test IDP (Personal) | no |
-| Borrower2 (fair credit, tier 1, up to 50 CCD) | _not created yet_ | | no |
-| Borrower3 (poor credit, no credential, no loan) | _not created yet_ | | no |
+| Borrower2 (fair credit, tier 1, up to 50 CCD) | _not used in the hackathon demo_ | | no |
+| Borrower3 (poor credit, score 540: declined, no credential, no loan) | `4f4ar16oe31gCbuD4j7DRnjs2otS8MNw7jQ8eGRWdMx5QCQakY` | | no |
 | Lender1 | `39jp8q7Fy9fPMtGkKmK89CHZNC2mVxC3UczMcChNbfiRkPqXAW` | 0, Test IDP (Personal) | no |
 | Agency1 (credit agency, credential issuer) | `42q3JgovhWPA5QNbgxEAzwwQz3uajQaXP5WqgqXKmuyWvhnLBg` | 2, Test IDP (Business) | yes |
 | Facilitator1 (x402 facilitator, pays network fees as sponsor) | `3UqcfraAU9NeZg4XfSHW8dnQ1yAPckRiYMD32ViTuzhyd3itU6` | 2, Test IDP (Business) | yes |
