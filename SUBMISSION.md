@@ -96,6 +96,22 @@ The roles are familiar from traditional finance. **The platform is the bank:** i
 approves loans through its verifier and runs collections. **The agency is the bureau:** it scores
 and issues credentials, nothing more.
 
+## Known limitations
+
+- **The credit bureau is mocked.** The agency scores borrowers from a demo file, not real credit data.
+  Real credit data needs years of history and regulated access: in the US, the Fair Credit Reporting
+  Act governs who may provide or pull a credit file. Everything around the score (the credential,
+  the zero-knowledge proofs, the x402 payment, revocation) is real.
+- **Identity is not recourse.** Knowing the borrower is a real person doesn't get the money back.
+  Concordium's identity disclosure needs a legal order, and nobody goes to court over a small
+  defaulted loan. Enforcement here is the credential and reputation: a defaulter's tier is revoked
+  everywhere the agency is trusted, and a new account doesn't help. Lenders still carry default
+  risk, which is why a reserve fund is the first item in the plan below.
+- **Loans are in CCD**, because Concordium contracts can't hold stablecoins (Protocol-Level Tokens)
+  yet.
+- **Testnet clock.** Payments fall due every 6 hours and a loan defaults after 1 day, so a full
+  loan can be demonstrated.
+
 ## Plan for going live (judging criterion 2)
 
 1. **Companies and agents on mainnet.** The agency and platform operate as registered companies with
