@@ -81,7 +81,8 @@ SEGMENTS = [
     ),
     dict(
         head="Tier credential, never the score",
-        say="The agency issues a Web three I.D. credential carrying only a tier band. Tier two means good credit. "
+        say="Next, the agency puts a digital credential in the borrower's wallet, using Web three I D. "
+        "It holds only the credit tier. Tier two means good credit. "
         "The score itself never leaves the agency.",
         shots=[
             ("2-borrower1-08.png", "A Web3 ID credential: Credit Tier 2"),
@@ -91,7 +92,7 @@ SEGMENTS = [
     dict(
         head="Prove and borrow",
         say="To borrow, one zero-knowledge presentation proves tier two or higher, and age eighteen plus. "
-        "The verifier checks it and signs a single-use attestation, which the smart contract verifies on-chain "
+        "The verifier checks it and signs a one-time approval, which the smart contract verifies on-chain "
         "before releasing the loan. A hundred C.C.D., at five percent, repaid in installments.",
         shots=[
             ("2-borrower1-12.png", "Zero-knowledge proof: credit tier at least 2"),
@@ -112,7 +113,7 @@ SEGMENTS = [
     ),
     dict(
         head="Repayments, and interest to lenders",
-        say="When payments fall behind, the loan shows as behind. Paying the arrears puts it back on schedule, "
+        say="When payments fall behind, the loan shows as behind. Paying what is overdue puts it back on schedule, "
         "and the interest raises the value of every lender's share.",
         shots=[
             ("5-repay-02.png", "Three payments overdue"),
@@ -123,7 +124,7 @@ SEGMENTS = [
     dict(
         say="If a loan goes a full day overdue, it is marked defaulted on-chain, and only then does the agency "
         "revoke the borrower's credential, everywhere. Loans repaid on time never reach the agency, so no "
-        "single party knows everything. Next: stablecoin loans, a reserve fund, and mainnet.",
+        "single party knows everything. Next: stablecoin loans, a reserve fund, and launch on main net.",
         shots=[("card:default", "")],
     ),
     dict(
