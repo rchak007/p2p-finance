@@ -853,3 +853,54 @@ who anyone is.
 | Borrower2, Borrower3 | Planned: fair credit (50 CCD) and poor credit (declined) |
 
 Addresses and contract numbers: [`07-demo-accounts.md`](07-demo-accounts.md).
+
+---
+
+## 13. MCP and A2A: could an AI or another agent use our agency directly?
+
+> "Our agents talk over plain HTTP with x402 payments, not the A2A message format. An AI can't plug into our agency as an MCP tool yet.
+> can you explain this more?? how would we impement if we were to. I am not saying we do but checking."
+
+**Answer:**
+
+**What the two terms mean**
+- **MCP (Model Context Protocol):** a standard way for an AI assistant to use outside tools. A
+  server lists tools with descriptions, and any MCP-speaking AI can call them. Concordium hosts one
+  for the Agent Registry, with 41 tools. We used it to register our agents.
+- **A2A (Agent-to-Agent):** a standard for agents to find each other (through an Agent Card) and
+  hire each other by sending messages and tasks in a common format.
+
+**Where we are today**
+- Our Agent Card is already in A2A format (`skills`, `capabilities`, Concordium badge extension), so
+  other agents can *discover* the agency.
+- Talking to it means our own custom API: `POST /apply/start`, `POST /apply` (x402), `POST /issue`.
+  Our verifier works because it was written for exactly these URLs. Anyone else would need custom code.
+
+**Option 1: MCP (about 1 day).** Add `/agency/mcp` with the official MCP SDK and wrap each function as a tool:
+- `start_credit_check(account)`
+- `credit_check(requestId, account, signature)`
+- `issue_credential(...)`
+
+Two design points:
+- The AI never signs for the borrower. It hands the user the message to sign in their wallet.
+- x402 inside MCP needs a wallet on the AI's side. The tool returns "payment required" with the
+  terms, and an x402-aware client pays and calls again.
+
+Result: "get me a credit check from a verified agency". The AI finds agent #1755 in the registry,
+checks its badge, and uses the tools with no custom code.
+
+**Option 2: A2A (about 1–2 days).** Add an A2A endpoint with the A2A SDK:
+1. The caller sends a message with the signed request.
+2. The agency replies with a task in "payment required" state carrying the x402 terms, using the
+   published x402 extension for A2A.
+3. The caller pays.
+4. The task completes with the decision.
+
+Our verifier would then hire the agency through A2A, the same way any other platform could.
+
+| | Today | MCP | A2A |
+|---|---|---|---|
+| Who can use the agency | Code written for our API | Any AI assistant | Any A2A agent |
+| Payment | x402 | x402 in tool calls | x402 in tasks |
+
+**Recommendation:** MCP first (quicker, striking demo), then A2A. Both are post-hackathon roadmap items.
