@@ -155,25 +155,50 @@ and issues credentials, nothing more.
 
 ## Plan for going live (judging criterion 2)
 
-1. **Companies and agents on mainnet.** The agency and platform operate as registered companies with
-   business-verified Concordium IDs, and register their agents on the mainnet Agent Registry
-   (`10082,0`). The contract and services port unchanged: module references are identical across
-   networks.
-2. **A real credit source.** The agency connects to a licensed credit bureau or open-banking data in
-   place of the demo score file.
-3. **Stablecoin loans** using Concordium Protocol-Level Tokens, once contracts can hold them. The
-   pool's accounting is asset-agnostic.
-4. **Lender protection:** a reserve fund or insurance, financed from a slice of the interest, covers
-   defaults first.
-5. **Collections by the platform.** On default only, the agency hands the borrower's identity to the
-   platform for collection, which the borrower agrees to in the loan terms. Concordium's identity
-   disclosure process is the legal backstop.
-6. **Protocol-Level Locks for x402**, holding the payment until the check is delivered, once
+### Phase 1: a pilot with real partners
+
+- **A licensed credit agency** runs the credit agency agent. It scores borrowers from real credit
+  data and issues the tier credential. It never sees loan history, and machines pay it per check
+  over x402, which gives it a new line of revenue.
+- **Small banks or credit unions as pool verifiers.** Each bank runs its own verifier agent,
+  registered on the mainnet Agent Registry (`10082,0`) under its business-verified Concordium ID.
+  The bank sets the terms, approves loans and runs collections, just as it does today.
+- **Why banks join:** they reach new lenders beyond their own depositors.
+  - Every borrower is a verified person with a real credit tier, and defaults have real
+    consequences. That gives lenders the confidence to fund the pool.
+  - The bank can pay lenders more than a normal deposit rate and still lend to borrowers at a
+    competitive rate, because it has no branches and fewer middle costs.
+- **Lender protection:** a reserve fund, financed from a slice of the interest, covers defaults
+  first. On default only, the agency hands the borrower's identity to the bank for collection,
+  which the borrower agrees to in the loan terms. Concordium's identity disclosure process is the
+  legal backstop.
+
+### Phase 2: an open platform for any bank
+
+- **A marketplace, like Uber for lending.** Any bank or lender can plug in, run its own pool and
+  verifier agent, and list its terms. Borrowers and lenders meet directly, and rates move with
+  supply and demand instead of being fixed by one institution.
+- **Banks become the trusted medium** (verification, terms, collections), not the holder of all
+  the money. Lenders choose pools by bank, rate and risk tier. Borrowers carry one reusable
+  credential to any participating bank.
+- **Every participant is checked on-chain:** banks and agencies by their Agent Registry badge,
+  borrowers and lenders by Concordium ID, all in zero knowledge.
+
+### What is left to build
+
+1. **Port to mainnet.** The contract and services port unchanged, because module references are
+   identical across networks.
+2. **A real credit data feed** from the partner agency, in place of the demo score file.
+3. **Multi-bank support:** a pool and verifier per bank, with the agency accepting default reports
+   from each registered bank verifier. Today it trusts one verifier and one pool.
+4. **Stablecoin loans** using Protocol-Level Tokens, once contracts can hold them. The pool's
+   accounting is asset-agnostic.
+5. **Protocol-Level Locks for x402**, holding the payment until the check is delivered, once
    Concordium releases them.
-7. **Repayment credentials:** a borrower can choose to present a good repayment record for a
+6. **Repayment credentials:** a borrower can choose to present a good repayment record for a
    better tier, without the agency watching the chain.
-8. **Real-world terms:** monthly installments and a longer default window. Every term is already
-   an `init` parameter.
+7. **Real-world terms:** monthly installments and a longer default window (every term is already
+   an `init` parameter), plus a security audit of the contract.
 
 ## Architecture
 
