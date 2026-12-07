@@ -8,6 +8,8 @@ layer, entered into the Concordium **Trusted Agents** hackathon run by Encode Cl
 
 **Submissions close 9 December 2026, 23:59 UTC.** Judging 10–11 December.
 
+**Submitted 7 December 2026** (Encode form: description, repo, video https://youtu.be/Csb17hCrNo8, CCDExplorer link, path to mainnet, live demo). Keep `scripts/dev-up.sh` services and Tailscale Funnel running on the Pi through judging.
+
 ---
 
 ## Handoff: state of play as of 22 November 2026
