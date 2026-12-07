@@ -7,6 +7,7 @@ verified human. Lenders stay anonymous. The collateral is identity plus a credit
 tier proven in zero knowledge, not deposited assets.
 
 **Live on testnet:** https://p2p-finance-green.vercel.app ·
+**Demo video:** https://youtu.be/Csb17hCrNo8 ·
 **Hackathon submission:** [`SUBMISSION.md`](SUBMISSION.md) ·
 **Test report:** [`docs/10-testing.md`](docs/10-testing.md)
 

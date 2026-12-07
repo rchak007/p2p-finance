@@ -9,7 +9,7 @@
 |---|---|
 | **Live website** | https://p2p-finance-green.vercel.app (Concordium testnet; needs the Concordium Browser Wallet) |
 | **Repository** | https://github.com/rchak007/p2p-finance |
-| **Demo video** | _link to be added_ (3 minutes) |
+| **Demo video** | https://youtu.be/Csb17hCrNo8 (2:26) |
 | **Lending pool on CCDExplorer** | [contract `13259,0`](https://ccdexplorer.io/testnet/instance/13259/0) |
 | **x402 agent-to-agent payment** | [`06b8662f…401f`](https://ccdexplorer.io/testnet/transaction/06b8662f71eba90dc62965f6729379069836f5424768917c57b078119a65401f): the platform's agent pays the credit agency's agent 5 CCD for a credit check |
 | **Registered agents** | P2P Credit Agency #1755 (badge `JyP9Y289L4iAjXLjRALLU`), P2P Finance Pool Verifier #1756 (badge `JyP9Y3DdG6D6ZeaatWkc6`), Agent Registry `12802,0` |
